@@ -76,8 +76,13 @@ export interface Transaction {
   vout: TransactionOutput[];
 }
 
-/** Transaction input referencing a previous output (UTXO). */
+/**
+ * Transaction input referencing a previous output (UTXO).
+ * @note The input of a coinbase transaction only has `coinbase` and `sequence`.
+ */
 export interface TransactionInput {
+  /** Only present on the input of a coinbase transaction. */
+  coinbase?: string;
   txid: string;
   vout: number;
   scriptSig: {

@@ -145,7 +145,7 @@ export interface TransactionInputWithPrevout extends TransactionInput {
     scriptPubKey: {
       asm: string;
       hex: string;
-      type: 'nonstandard' | 'pubkey' | 'pubkeyhash' | 'scripthash' | 'multisig' | 'nulldata';
+      type: 'nonstandard' | 'pubkey' | 'pubkeyhash' | 'scripthash' | 'multisig' | 'nulldata' | 'script';
       address?: string;
     };
     tokenData?: TokenData;
@@ -155,6 +155,9 @@ export interface TransactionInputWithPrevout extends TransactionInput {
 /** Transaction with prevout data on inputs (used by verbosity 3). */
 export interface TransactionWithPrevout extends Omit<Transaction, 'vin'> {
   vin: TransactionInputWithPrevout[];  // Use the extended input type with `prevout`
+  /** Not present on coinbase transactions. */
+  fee?: number;
+  hex: string;
 }
 
 /** Verbosity 3 response: full transaction details with prevout. */
@@ -204,7 +207,7 @@ export interface ByteCodePattern {
 export interface ScriptPubKeyWithPattern {
   asm: string;
   hex: string;
-  type: 'nonstandard' | 'pubkey' | 'pubkeyhash' | 'scripthash' | 'multisig' | 'nulldata';
+  type: 'nonstandard' | 'pubkey' | 'pubkeyhash' | 'scripthash' | 'multisig' | 'nulldata' | 'script';
   address?: string;
   byteCodePattern?: ByteCodePattern;
 }
@@ -261,6 +264,7 @@ export interface TransactionWithPattern {
   vin: TransactionInputWithPattern[];
   vout: TransactionOutputWithPattern[];
   fee?: number;
+  hex: string;
 }
 
 /** Response with `patterns: true`: includes byteCodePattern (v29.0.0+). Verbosity 4 alone does not return patterns, despite the node's help text. */
@@ -482,6 +486,8 @@ export interface GetChainTxStats {
     time: number;
     txcount: number;
     window_final_block_hash: string;
+    /** v29.1.0+ */
+    window_final_block_height: number;
     window_block_count: number;
     window_tx_count: number | undefined;
     window_interval: number | undefined;
@@ -807,7 +813,9 @@ export interface GetTxOut {
   params: [
     txid: string,
     vout: number,
-    include_mempool?: boolean
+    include_mempool?: boolean,
+    /** Adds byteCodePattern (v29.1.0+). */
+    patterns?: boolean
   ];
   response: {
     bestblock: string;
@@ -817,7 +825,10 @@ export interface GetTxOut {
       asm: string;
       hex: string;
       type: string;
-      addresses: string[];
+      reqSigs?: number;
+      addresses?: string[];
+      /** Only present with `patterns: true`. */
+      byteCodePattern?: ByteCodePattern;
     }
     tokenData?: TokenData;
     coinbase: boolean;
@@ -939,10 +950,21 @@ export interface ScanTxOutSet {
       tokenData?: TokenData;
     }>;
     total_amount: number;
-    token_total_amount?: {
+    token_total_amounts?: {
       [category: string]: string;
     };
-  } | boolean;
+  } | boolean; // boolean for 'abort', see ScanTxOutSetStatus for 'status'
+}
+
+/** Returns the progress of a running UTXO set scan, null if there is none. */
+export interface ScanTxOutSetStatus {
+  method: 'scantxoutset';
+  params: [
+    action: 'status'
+  ];
+  response: {
+    progress: number;
+  } | null;
 }
 
 /** Removes parked status from a block and its descendants. */

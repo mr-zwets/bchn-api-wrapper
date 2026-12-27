@@ -20,7 +20,7 @@ The `BchnRestClient` uses a class with unique methods for each of the endpoints.
 
 The `BchnRpcClient` uses a request function which uses generics to type arguments and responses.
 
-The **REST API** is ideal for **read-only** access to general blockchain information such as transactions, blocks, and UTXO data. In contrast, the **RPC API** allows for **full interaction** with the Bitcoin Cash node, including managing the built-in wallet, sending transactions, performing mining operations, and issuing control commands like pruning or stopping the node. While the REST API provides 14 endpoints, the RPC API offers a much broader set of 137 commands, plus typed interfaces for 5 hidden commands which are useful on regtest, such as `setmocktime`.
+The **REST API** is ideal for **read-only** access to general blockchain information such as transactions, blocks, and UTXO data. In contrast, the **RPC API** allows for **full interaction** with the Bitcoin Cash node, including managing the built-in wallet, sending transactions, performing mining operations, and issuing control commands like pruning or stopping the node. While the REST API provides 13 endpoints, the RPC API offers a much broader set of 137 commands, plus typed interfaces for 5 hidden commands which are useful on regtest, such as `setmocktime`.
 
 ## Configuration
 
@@ -55,7 +55,7 @@ pnpm install @mr-zwets/bchn-api-wrapper
 
 ## REST usage
 
-The `BchnRestClient` is a wrapper over the 14 BCHN REST-endpoints. For the list of the BCHN REST-endpoints see the [REST documentation](https://docs.bitcoincashnode.org/doc/REST-interface/).
+The `BchnRestClient` is a wrapper over the 13 BCHN REST-endpoints. For the list of the BCHN REST-endpoints see the [REST documentation](https://docs.bitcoincashnode.org/doc/REST-interface/).
 
 The `RestClientConfig` object accepts optional parameters for `logger` & `timeoutMs`. Use `logger: null` to disable logging.
 

@@ -1,6 +1,7 @@
 /* --- Rawtransactions Commands --- */
 // progress 14/14
 
+import type { TransactionInputWithPattern, TransactionOutputWithPattern } from "./blockchain.js";
 import  type { TokenData, Transaction, TransactionInput, TransactionOutput } from "../interfaces.js";
 
 /** Combines multiple PSBTs into one. */
@@ -203,7 +204,8 @@ interface GetRawTransactionBase {
   params: [
     txid: string,
     verbose?: boolean | number,
-    blockhash?: string
+    blockhash?: string,
+    patterns?: boolean
   ];
 }
 
@@ -263,6 +265,21 @@ export interface GetRawTransactionVerbosity2 extends GetRawTransactionBase {
     blocktime?: number;
     in_active_chain?: boolean;
     fee?: number;
+  };
+}
+
+/** Decoded transaction with bytecode patterns, needs `patterns: true` (v29.0.0+). Pass `undefined` to skip `blockhash`. */
+export interface GetRawTransactionWithPatterns {
+  method: 'getrawtransaction';
+  params: [
+    txid: string,
+    verbose: true | 1,
+    blockhash: string | undefined,
+    patterns: true
+  ];
+  response: Omit<GetRawTransactionVerbosity1['response'], 'vin' | 'vout'> & {
+    vin: Omit<TransactionInputWithPattern, 'prevout'>[];
+    vout: TransactionOutputWithPattern[];
   };
 }
 
@@ -327,6 +344,18 @@ export interface TestMempoolAccept {
   response: {
     txid: string
     allowed: boolean
-    'reject-reason': string
+    /** Only present when allowed (v29.1.0+). */
+    size?: number
+    /** Only present when allowed (v29.1.0+). */
+    vsize?: number
+    /** Only present when allowed (v29.1.0+). */
+    fees?: {
+      base: number
+      'effective-feerate': number
+    }
+    /** Only present when rejected. */
+    'reject-reason'?: string
+    /** Only present when rejected (v29.1.0+). */
+    'reject-details'?: string
   }[];
 }

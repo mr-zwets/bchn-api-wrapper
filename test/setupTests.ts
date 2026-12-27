@@ -24,7 +24,7 @@ export const server: SetupServerApi = setupServer(
   }),
 
   http.get(`${localhostUrl}/rest/blockhashbyheight/5.hex`, () => {
-    return HttpResponse.text('aa')
+    return HttpResponse.text('aa\n')
   }),
 
   http.get(`${localhostUrl}/rest/blockhashbyheight/5.bin`, () => {

@@ -92,6 +92,8 @@ export interface GetNetworkInfo {
     subversion: string;
     protocolversion: number;
     localservices: string;
+    /** v29.1.0+ */
+    localservicesnames: string[];
     localrelay: boolean;
     timeoffset: number;
     connections: number;
@@ -125,8 +127,12 @@ export interface GetNodeAddresses {
   response: {
     time: number;
     services: number;
+    /** v29.1.0+ */
+    servicesnames: string[];
     address: string;
     port: number;
+    /** v29.1.0+ */
+    network: string;
   }[];
 }
 
@@ -141,6 +147,8 @@ export interface GetPeerInfo {
     addrlocal: string;
     mapped_as: string;
     services: string;
+    /** v29.1.0+ */
+    servicesnames: string[];
     relaytxes: boolean;
     lastsend: number;
     lastrecv: number;

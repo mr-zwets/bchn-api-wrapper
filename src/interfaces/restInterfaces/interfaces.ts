@@ -1,4 +1,5 @@
 import type { TokenData, Transaction, TransactionInput } from "../interfaces.js";
+import type { TransactionWithPrevout } from "../rpcInterfaces/blockchain.js";
 
 /** Block hash at a given height (v29.2.0+). */
 export interface BlockHashByHeight {
@@ -57,18 +58,18 @@ export interface BlockInfoNoTxDetailsPostAbla extends BlockInfoBase {
 
 /** Block info with full transaction objects - works for any block. */
 export interface BlockInfoTxDetails extends BlockInfoBase {
-  tx: Transaction[];
+  tx: TransactionWithPrevout[];
   ablastate?: AblaState;
 }
 
 /** Block info with full transaction objects - for blocks before ABLA activation (May 2024). */
 export interface BlockInfoTxDetailsPreAbla extends BlockInfoBase {
-  tx: Transaction[];
+  tx: TransactionWithPrevout[];
 }
 
 /** Block info with full transaction objects - for blocks after ABLA activation (May 2024). */
 export interface BlockInfoTxDetailsPostAbla extends BlockInfoBase {
-  tx: Transaction[];
+  tx: TransactionWithPrevout[];
   ablastate: AblaState;
 }
 
@@ -110,7 +111,7 @@ export interface HeaderInfoPostAbla extends HeaderInfoBase {
 
 /** Current blockchain state and synchronization status. */
 export interface ChainInfo {
-  chain: 'main' | 'test' | 'regtest';
+  chain: 'main' | 'test' | 'test4' | 'scale' | 'chip' | 'regtest';
   blocks: number;
   headers: number;
   bestblockhash: string;
@@ -121,6 +122,17 @@ export interface ChainInfo {
   chainwork: string;
   size_on_disk: number;
   pruned: boolean;
+  upgrade_status: {
+    name: string;
+    mempool_activated: boolean;
+    mempool_activation_mtp: number;
+    /** null until the upgrade activates. */
+    block_preactivation_height: number | null;
+    block_preactivation_hash: string | null;
+    block_postactivation_height: number | null;
+    block_postactivation_hash: string | null;
+    software_expiration_time: number;
+  };
   warnings: string;
 }
 
@@ -172,7 +184,9 @@ export interface MempoolContent {
 
 /** Transaction with block hash (for confirmed transactions). */
 export interface TxDetails extends Transaction {
-  blockhash: string;
+  /** Only present on confirmed transactions. */
+  blockhash?: string;
+  hex: string;
 }
 
 /** Script fingerprint and pattern info for bytecode analysis (v29.0.0+). */

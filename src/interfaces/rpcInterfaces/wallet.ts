@@ -48,7 +48,9 @@ export interface CreateWallet {
   params: [
     wallet_name: string,
     disable_private_keys?: boolean,
-    blank?: boolean
+    blank?: boolean,
+    /** Encrypts the wallet (v29.1.0+). */
+    passphrase?: string
   ];
   response: {
     name: string;
@@ -194,9 +196,13 @@ export interface GetTransaction {
     txid: string;
     time: number;
     timereceived: number;
-    'bip125-replaceable': 'yes' | 'no' | 'unknown';
+    /** Only present on unconfirmed transactions. */
+    trusted?: boolean;
+    /** Only present on coinbase transactions. */
+    generated?: boolean;
+    walletconflicts: string[];
     details: {
-      address: string;
+      address?: string;
       category: 'send' | 'receive' | 'generate' | 'immature' | 'orphan';
       amount: number;
       label?: string;
@@ -411,6 +417,11 @@ interface TransactionWallet {
   txid: string;
   time: number;
   timereceived: number;
+  /** Only present on unconfirmed transactions. */
+  trusted?: boolean;
+  /** Only present on coinbase transactions. */
+  generated?: boolean;
+  walletconflicts: string[];
   abandoned?: boolean;
   comment?: string;
   label?: string;
@@ -475,13 +486,14 @@ export interface ListUnspent {
 export interface ListUnspentItem {
   txid: string;
   vout: number;
-  address: string;
-  label: string;
+  address?: string;
+  label?: string;
   scriptPubKey: string;
   amount: number;
   tokenData?: TokenData;
   confirmations: number;
-  redeemScript: string;
+  /** Only present on P2SH outputs with a known redeem script. */
+  redeemScript?: string;
   spendable: boolean;
   solvable: boolean;
   safe: boolean;

@@ -47,7 +47,8 @@ export class BchnRestClient {
         // Decoding as text would corrupt the bytes
         return new Uint8Array(await response.arrayBuffer()) as ResponseType<TFormat, T>;
       } else {
-        return await response.text() as ResponseType<TFormat, T>;
+        // The node ends hex responses with a newline
+        return (await response.text()).trim() as ResponseType<TFormat, T>;
       }
     } catch(error) {
       let errorMessage: string | undefined
@@ -108,7 +109,7 @@ export class BchnRestClient {
   async getBlockHeaders<TFormat extends formatOptions = 'json'>(
     count: number, blockhash: string, format:TFormat = 'json' as TFormat
   ) {
-    return this.fetchFromNode<HeaderInfo, TFormat>(`headers/${count}/${blockhash}.${format}`, format);
+    return this.fetchFromNode<HeaderInfo[], TFormat>(`headers/${count}/${blockhash}.${format}`, format);
   }
 
   /** Returns current chain state (network, sync progress, best block). */

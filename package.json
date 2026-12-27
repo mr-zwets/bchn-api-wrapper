@@ -1,6 +1,6 @@
 {
   "name": "@mr-zwets/bchn-api-wrapper",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "description": "a Typescript wrapper for interacting with the Bitcoin Cash Node (BCHN) API ",
   "type": "module",
   "files": [

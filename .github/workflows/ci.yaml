@@ -32,5 +32,8 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Type check tests
+        run: pnpm test:types
+
       - name: Run tests
         run: pnpm test run

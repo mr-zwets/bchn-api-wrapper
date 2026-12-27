@@ -1,11 +1,11 @@
 import { http, delay, HttpResponse } from 'msw';
-import { setupServer, SetupServerApi } from 'msw/node';
+import { setupServer, type SetupServer } from 'msw/node';
 
 type jsonResult = { method: string; params?: unknown[] } | null | undefined
 
 const localhostUrl = 'http://localhost:8332';
 
-export const server: SetupServerApi = setupServer(
+export const server: SetupServer = setupServer(
   // Mock endpoint with a delay to simulate timeout
   http.get(`${localhostUrl}/rest/chaininfo.json`, async() => {
     // Introduce a delay longer than the timeout setting to simulate a timeout scenario

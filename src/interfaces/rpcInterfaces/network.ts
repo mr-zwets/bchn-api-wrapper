@@ -143,9 +143,10 @@ export interface GetPeerInfo {
   response: {
     id: number;
     addr: string;
-    addrbind: string;
-    addrlocal: string;
-    mapped_as: string;
+    addrbind?: string;
+    addrlocal?: string;
+    /** Only present when the node uses an asmap. */
+    mapped_as?: number;
     services: string;
     /** v29.1.0+ */
     servicesnames: string[];
@@ -156,9 +157,10 @@ export interface GetPeerInfo {
     bytesrecv: number;
     conntime: number;
     timeoffset: number;
-    pingtime: number;
-    minping: number;
-    pingwait: number;
+    pingtime?: number;
+    minping?: number;
+    /** Only present while waiting for a pong. */
+    pingwait?: number;
     version: number;
     subver: string;
     inbound: boolean;
@@ -173,6 +175,7 @@ export interface GetPeerInfo {
     addr_processed: number;
     addr_rate_limited: number;
     whitelisted: boolean;
+    permissions: string[];
     minfeefilter: number;
     bip152_hb_to: boolean;
     bip152_hb_from: boolean;
@@ -226,5 +229,5 @@ export interface SetNetworkActive {
   params: [
     state: boolean
   ];
-  response: null;
+  response: boolean;
 }

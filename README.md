@@ -62,7 +62,7 @@ The `RestClientConfig` object accepts optional parameters for `logger` & `timeou
 ### REST example
 
 ```ts
-import { BchnRestClient, RestClientConfig } from '@mr-zwets/bchn-api-wrapper'
+import { BchnRestClient, type RestClientConfig } from '@mr-zwets/bchn-api-wrapper'
 
 // Create the RestClientConfig
 const clientOptions: RestClientConfig = {
@@ -98,13 +98,13 @@ The library does not currently support making batched RPC requests.
 ### RPC example
 
 ```ts
-import { BchnRpcClient, RpcClientConfig, GetBestBlockHash, GetBlockVerbosity1 } from '@mr-zwets/bchn-api-wrapper'
+import { BchnRpcClient, type RpcClientConfig, type GetBestBlockHash, type GetBlockVerbosity1 } from '@mr-zwets/bchn-api-wrapper'
 
 // Create the RpcClientConfig
 const clientOptions: RpcClientConfig = {
   url: "http://localhost:8332",
-  rpcUser: "rpcUser",
-  rpcPassword: "rpcPassword"
+  rpcUser: "rpcuser",
+  rpcPassword: "rpcpassword"
 }
 // Instantiate the RPC client to query your BCHN node
 const rpcClient = new BchnRpcClient(clientOptions)
@@ -121,7 +121,7 @@ console.log(JSON.stringify(fullBlockInfo))
 ### RPC errors
 
 - `BchnRpcError`: the node returned an error. Has the `code` and `method`, and is only retried while the node is warming up (`-28`).
-- `BchnHttpError`: HTTP error without an RPC error, such as a `401` for wrong credentials. Has the `status`.
+- `BchnHttpError`: HTTP error without an RPC error, such as a `401` for wrong credentials. Has the `status` and `body`. The REST client sets it as the `cause` of its errors.
 - `RetryLimitExceededError`: a timeout, connection failure or HTTP 5xx that remained after `maxRetries`. The last error is the `cause`.
 
 ```ts
@@ -132,6 +132,8 @@ try {
   else throw error
 }
 ```
+
+Node.js' built-in `fetch` gives up after 5 minutes without a response, also with a higher `timeoutMs`.
 
 Retries are off by default. Be careful with `maxRetries` for calls like `sendtoaddress`: a request that timed out may still have been executed by the node.
 

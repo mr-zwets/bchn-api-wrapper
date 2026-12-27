@@ -1,8 +1,8 @@
 /* --- Rawtransactions Commands --- */
 // progress 14/14
 
-import type { TransactionInputWithPattern, TransactionOutputWithPattern } from "./blockchain.js";
-import  type { TokenData, Transaction, TransactionInput, TransactionOutput } from "../interfaces.js";
+import type { ByteCodePattern, ScriptPubKeyWithPattern, TransactionInputWithPattern, TransactionOutputWithPattern } from "./blockchain.js";
+import type { TokenData, Transaction, TransactionInput, TransactionOutput, TransactionOutputsInput } from "../interfaces.js";
 
 /** Combines multiple PSBTs into one. */
 export interface CombinePsbt {
@@ -41,16 +41,7 @@ export interface CreatePsbt {
       vout: number;
       sequence?: number;
     }[],
-    outputs: {
-      [address: string]: number
-      | {
-        amount: number;
-        tokendata: TokenData;
-      }
-      | {
-        data: string;
-      }
-    }[],
+    outputs: TransactionOutputsInput[] | TransactionOutputsInput,
     locktime?: number
   ];
   response: string;
@@ -65,16 +56,7 @@ export interface CreateRawTransaction {
       vout: number;
       sequence?: number;
     }[],
-    outputs: {
-      [address: string]: number
-      | {
-        amount: number;
-        tokendata: TokenData;
-      }
-      | {
-        data: string;
-      }
-    }[],
+    outputs: TransactionOutputsInput[] | TransactionOutputsInput,
     locktime?: number,
   ];
   response: string;
@@ -88,7 +70,7 @@ export interface DecodePsbt {
   ];
   response: {
     tx: Transaction;
-    unknown: Record<string, string>;
+    unknown?: Record<string, string>;
     inputs: PsbtInput[];
     outputs: PsbtOutput[];
     fee?: number;
@@ -103,7 +85,7 @@ interface PsbtInput {
       asm: string;
       hex: string;
       type: string;
-      addresses?: string[];
+      address?: string;
     };
     tokenData?: TokenData;
   };
@@ -111,7 +93,7 @@ interface PsbtInput {
   sighash?: string;
   redeem_script?: RedeemScript;
   bip32_derivs?: Bip32Derivation[];
-  final_scriptsig?: {
+  final_scriptSig?: {
     asm: string;
     hex: string;
   };
@@ -157,9 +139,12 @@ export interface DecodeScript {
   response: {
     asm: string;
     type: string;
-    reqSigs: number;
-    addresses: string[]
-    p2sh: string;
+    reqSigs?: number;
+    addresses?: string[];
+    /** Not present when the script is already P2SH. */
+    p2sh?: string;
+    /** Not present when the script is already P2SH. */
+    p2sh_32?: string;
   };
 }
 
@@ -171,8 +156,10 @@ export interface FinalizePsbt {
     extract?: boolean
   ];
   response: {
-    psbt: string;
-    hex: string;
+    /** Only present when `hex` is not. */
+    psbt?: string;
+    /** Only present when complete and `extract` is not false. */
+    hex?: string;
     complete: boolean;
   }
 }
@@ -223,7 +210,7 @@ export interface GetRawTransactionVerbosity0 extends GetRawTransactionBase {
 export interface GetRawTransactionVerbosity1 extends GetRawTransactionBase {
   params: [
     txid: string,
-    verbose?: true | 1,
+    verbose: true | 1,
     blockhash?: string
   ];
   response: {
@@ -247,7 +234,7 @@ export interface GetRawTransactionVerbosity1 extends GetRawTransactionBase {
 export interface GetRawTransactionVerbosity2 extends GetRawTransactionBase {
   params: [
     txid: string,
-    verbose?: 2,
+    verbose: 2,
     blockhash?: string
   ];
   response: {
@@ -278,7 +265,25 @@ export interface GetRawTransactionWithPatterns {
     patterns: true
   ];
   response: Omit<GetRawTransactionVerbosity1['response'], 'vin' | 'vout'> & {
-    vin: Omit<TransactionInputWithPattern, 'prevout'>[];
+    vin: (TransactionInput & { scriptSig: { byteCodePattern?: ByteCodePattern } })[];
+    vout: TransactionOutputWithPattern[];
+  };
+}
+
+/** Verbosity 2 with bytecode patterns, also has the redeem script of P2SH inputs. Pass `undefined` to skip `blockhash`. */
+export interface GetRawTransactionVerbosity2WithPatterns {
+  method: 'getrawtransaction';
+  params: [
+    txid: string,
+    verbose: 2,
+    blockhash: string | undefined,
+    patterns: true
+  ];
+  response: Omit<GetRawTransactionVerbosity2['response'], 'vin' | 'vout'> & {
+    vin: (Omit<TransactionInputVerbosity2, 'scriptSig' | 'scriptPubKey'> & {
+      scriptSig: TransactionInputWithPattern['scriptSig'];
+      scriptPubKey?: ScriptPubKeyWithPattern;
+    })[];
     vout: TransactionOutputWithPattern[];
   };
 }

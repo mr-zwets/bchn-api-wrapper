@@ -1,33 +1,43 @@
 /* --- Mining Commands --- */
 // progress 9/9
 
+/** Options for requesting a block template. */
+interface BlockTemplateRequest {
+  mode?: 'template';
+  capabilities?: ('longpoll' | 'coinbasetxn' | 'coinbasevalue' | 'proposal' | 'serverlist' | 'workid')[];
+  longpollid?: string;
+  checkvalidity?: boolean;
+  ignorecache?: boolean;
+}
+
+/** Checks a proposed block, given as hex. */
+interface BlockProposalRequest {
+  mode: 'proposal';
+  data: string;
+}
+
 /** Returns a block template for mining. */
 export interface GetBlockTemplate {
   method: 'getblocktemplate';
-  params: {
-    mode?: 'template' | 'proposal';
-    capabilities?: ('longpoll' | 'coinbasetxn' | 'coinbasevalue' | 'proposal' | 'serverlist' | 'workid')[];
-    longpollid?: string;
-    checkvalidity?: boolean;
-    ignorecache?: boolean;
-  };
+  params: [
+    template_request?: BlockTemplateRequest
+  ];
   response: {
+    capabilities: string[];
     version: number;
     previousblockhash: string;
     transactions: {
       data: string;
       txid: string;
       hash: string;
-      depends: number[];
       fee: number;
       sigops: number;
-      required: boolean;
     }[];
     coinbaseaux: {
       flags: string;
     };
     coinbasevalue: number;
-    coinbasetxn?: object;
+    longpollid: string;
     target: string;
     mintime: number;
     mutable: string[];
@@ -44,16 +54,11 @@ export interface GetBlockTemplate {
 export interface GetBlockTemplateLight {
   method: 'getblocktemplatelight';
   params: [
-    {
-      mode?: 'template' | 'proposal';
-      capabilities?: ('longpoll' | 'coinbasetxn' | 'coinbasevalue' | 'proposal' | 'serverlist' | 'workid')[];
-      longpollid?: string;
-      checkvalidity?: boolean;
-      ignorecache?: boolean;
-    },
+    template_request?: BlockTemplateRequest,
     additional_txs?: string[]
   ];
   response: {
+    capabilities: string[];
     version: number;
     previousblockhash: string;
     job_id: string;
@@ -62,7 +67,7 @@ export interface GetBlockTemplateLight {
       flags: string;
     };
     coinbasevalue: number;
-    coinbasetxn: object;
+    longpollid: string;
     target: string;
     mintime: number;
     mutable: string[];
@@ -73,6 +78,16 @@ export interface GetBlockTemplateLight {
     bits: string;
     height: number;
   };
+}
+
+/** Validates a proposed block without submitting it. */
+export interface GetBlockTemplateProposal {
+  method: 'getblocktemplate' | 'getblocktemplatelight';
+  params: [
+    template_request: BlockProposalRequest
+  ];
+  /** null when the block is valid, otherwise the reject reason. */
+  response: string | null;
 }
 
 /** Returns mining-related information. */
@@ -107,6 +122,9 @@ export interface PrioritiseTransaction {
   method: 'prioritisetransaction';
   params: [
     txid: string,
+    /** Must be 0 or undefined. */
+    dummy: 0 | undefined,
+    /** Fee to add in satoshis, can be negative. */
     fee_delta: number
   ];
   response: true
@@ -119,7 +137,8 @@ export interface SubmitBlock {
     hexdata: string,
     dummy?: string
   ];
-  response: {}
+  /** null when accepted, otherwise the reject reason. */
+  response: string | null;
 }
 
 /** Submits a lightweight block (for mining pools). */
@@ -129,7 +148,8 @@ export interface SubmitBlockLight {
     hexdata: string,
     job_id: string
   ];
-  response: {}
+  /** null when accepted, otherwise the reject reason. */
+  response: string | null;
 }
 
 /** Submits a block header for validation. */
@@ -138,7 +158,7 @@ export interface SubmitHeader {
   params: [
     hexdata: string
   ];
-  response: {}
+  response: null;
 }
 
 /** Validates a block template without mining. */

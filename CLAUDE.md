@@ -8,6 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 pnpm build          # Compile TypeScript to dist/
 pnpm test           # Run all tests with Vitest
 pnpm test <file>    # Run a specific test file
+pnpm test:types     # Type check the tests
 ```
 
 ## Architecture

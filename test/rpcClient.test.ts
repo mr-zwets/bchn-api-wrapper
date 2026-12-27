@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { server } from './setupTests.js';
 import { BchnHttpError, BchnRpcClient, BchnRpcError, RetryLimitExceededError, type GetBestBlockHash, type GetBlockCount, type GetBlockHash, type RpcClientConfig } from '../src/index.js';
 
@@ -36,6 +36,19 @@ describe('BchnRpcClient should have the correct constructor arguments', () => {
       rpcPassword: testRpcPassword
     }
     expect(() => new BchnRpcClient(config)).toThrow('Invalid URL');
+  });
+
+  it('should throw an error for a URL that fetch can not use', () => {
+    const credentials = { rpcUser: testRpcUser, rpcPassword: testRpcPassword };
+    expect(() => new BchnRpcClient({ url: 'localhost:8332', ...credentials })).toThrow('http://');
+    expect(() => new BchnRpcClient({ url: 'http://user:secret@localhost:8332', ...credentials })).toThrow('credentials');
+  });
+
+  it('should throw an error for an invalid timeout', () => {
+    const config = { url: localhostUrl, rpcUser: testRpcUser, rpcPassword: testRpcPassword };
+    expect(() => new BchnRpcClient({ ...config, timeoutMs: NaN })).toThrow('timeoutMs');
+    expect(() => new BchnRpcClient({ ...config, timeoutMs: -1 })).toThrow('timeoutMs');
+    expect(() => new BchnRpcClient({ ...config, timeoutMs: Infinity })).not.toThrow();
   });
 
   it('should throw an error if the URL is empty', () => {
@@ -185,6 +198,19 @@ describe('BchnRpcClient error handling', () => {
     expect(counter.requests).toBe(3);
   });
 
+  it('should retry a connection failure and keep the cause', async () => {
+    const counter = mockResponse(() => HttpResponse.error());
+    const error = await new BchnRpcClient(config).request('getblockcount').catch(e => e);
+    expect(error).toBeInstanceOf(RetryLimitExceededError);
+    expect(error.cause).toBeInstanceOf(TypeError);
+    expect(counter.requests).toBe(3);
+  });
+
+  it('should not accept an empty response', async () => {
+    mockResponse(() => new HttpResponse(null, { status: 200 }));
+    await expect(new BchnRpcClient(config).request('getblockcount')).rejects.toThrow('Invalid JSON-RPC response');
+  });
+
   it('should return a null result', async () => {
     mockResponse(() => HttpResponse.json({ result: null, error: null, id: 1 }));
     await expect(new BchnRpcClient(config).request('gettxout', 'aa', 0)).resolves.toBeNull();
@@ -214,10 +240,74 @@ describe('BchnRpcClient withOptions', () => {
     await expect(client.request('getblockcount')).resolves.toEqual({});
   });
 
-  it('should reject with the abort reason and not retry', async () => {
+  it('should keep the other settings of the original client', async () => {
+    let authorization: string | null = null;
+    let requests = 0;
+    server.use(http.post(localhostUrl, ({ request }) => {
+      requests++;
+      authorization = request.headers.get('Authorization');
+      return new HttpResponse(null, { status: 503 });
+    }));
+    const retrying = new BchnRpcClient({
+      url: localhostUrl, rpcUser: testRpcUser, rpcPassword: testRpcPassword, logger: null, maxRetries: 2, retryDelayMs: 1
+    });
+    await expect(retrying.withOptions({ timeoutMs: 500 }).request('getblockcount')).rejects.toThrow('after 3 attempts');
+    expect(requests).toBe(3);
+    expect(authorization).toBe(`Basic ${btoa(`${testRpcUser}:${testRpcPassword}`)}`);
+  });
+
+  it('should still time out when a signal is set', async () => {
+    const { signal } = new AbortController();
+    await expect(client.withOptions({ timeoutMs: 50, signal }).request('getblockcount')).rejects.toThrow('timeout');
+  });
+});
+
+describe('BchnRpcClient abort signal', () => {
+  const client = new BchnRpcClient({
+    url: localhostUrl,
+    rpcUser: testRpcUser,
+    rpcPassword: testRpcPassword,
+    logger: null,
+    maxRetries: 3,
+    retryDelayMs: 5000,
+  });
+  const reason = new Error('stopped by user');
+
+  function countRequests(createResponse: () => Response | Promise<Response>) {
+    const counter = { requests: 0 };
+    server.use(http.post(localhostUrl, () => {
+      counter.requests++;
+      return createResponse();
+    }));
+    return counter;
+  }
+
+  it('should reject a running request with the abort reason and not retry', async () => {
     const controller = new AbortController();
-    const request = client.withOptions({ signal: controller.signal }).request('getblockcount');
-    controller.abort(new Error('stopped by user'));
-    await expect(request).rejects.toThrow('stopped by user');
+    const counter = countRequests(async () => {
+      controller.abort(reason);
+      await delay(200);
+      return HttpResponse.json({ result: 1 });
+    });
+    await expect(client.withOptions({ signal: controller.signal }).request('getblockcount')).rejects.toBe(reason);
+    expect(counter.requests).toBe(1);
+  });
+
+  it('should stop waiting for a retry when aborted', async () => {
+    const controller = new AbortController();
+    const counter = countRequests(() => {
+      setTimeout(() => controller.abort(reason), 100);
+      return new HttpResponse(null, { status: 503 });
+    });
+    const start = Date.now();
+    await expect(client.withOptions({ signal: controller.signal }).request('getblockcount')).rejects.toBe(reason);
+    expect(Date.now() - start).toBeLessThan(2000);
+    expect(counter.requests).toBe(1);
+  });
+
+  it('should not send a request when already aborted', async () => {
+    const counter = countRequests(() => HttpResponse.json({ result: 1 }));
+    await expect(client.withOptions({ signal: AbortSignal.abort(reason) }).request('getblockcount')).rejects.toBe(reason);
+    expect(counter.requests).toBe(0);
   });
 });

@@ -5,7 +5,7 @@
 export interface GetMemoryInfo {
   method: 'getmemoryinfo';
   params: [
-    mode?: 'stats' | 'mallocinfo'
+    mode?: 'stats'
   ];
   response: {
     locked: {
@@ -17,6 +17,15 @@ export interface GetMemoryInfo {
       chunks_free: number;
     };
   };
+}
+
+/** Returns low-level heap state as an XML string. */
+export interface GetMemoryInfoMallocInfo {
+  method: 'getmemoryinfo';
+  params: [
+    mode: 'mallocinfo'
+  ];
+  response: string;
 }
 
 /** Returns details about the RPC server. */

@@ -14,7 +14,13 @@ import type {
   TxDetailsWithPatterns,
   UtxosInfo
 } from "./interfaces/restInterfaces/interfaces.js";
-import { validateUrl } from "./utils/utils.js";
+import { BchnHttpError } from "./utils/errors.js";
+import { validateTimeout, validateUrl } from "./utils/utils.js";
+
+// The compile target has no ErrorOptions, so set the cause separately
+function withCause(message: string | undefined, cause: unknown): Error {
+  return Object.assign(new Error(message), { cause });
+}
 
 /** REST client for read-only BCHN blockchain access via the REST interface. */
 export class BchnRestClient {
@@ -23,8 +29,8 @@ export class BchnRestClient {
   private logger: Console | null;
 
   constructor(config: RestClientConfig) {
-    this.baseUrl = validateUrl(config.url);
-    this.timeoutMs = config.timeoutMs ?? 5000;
+    this.baseUrl = validateUrl(config.url).replace(/\/+$/, '');
+    this.timeoutMs = validateTimeout(config.timeoutMs);
     this.logger = config.logger === undefined ? console : config.logger;
   }
 
@@ -38,7 +44,10 @@ export class BchnRestClient {
       });
 
       if (!response.ok) {
-        throw new Error(`Error fetching data from ${endpoint}: ${response.statusText}`);
+        throw withCause(
+          `Error fetching data from ${endpoint}: ${response.statusText}`,
+          new BchnHttpError(response.status, response.statusText, await response.text())
+        );
       }
 
       if (format === 'json') {
@@ -63,11 +72,13 @@ export class BchnRestClient {
         this.logger?.error(`Request to ${endpoint} timed out after ${this.timeoutMs} ms`);
       } else {
         this.logger?.error(`Unknown error occurred during request to ${endpoint}`);
-        throw new Error(`Unknown error: ${error}`);
+        // Skip our own wrapper, so `cause` is the HTTP or network error itself
+        const cause = (error as { cause?: unknown }).cause instanceof BchnHttpError ? (error as { cause?: unknown }).cause : error;
+        throw withCause(`Unknown error: ${error}`, cause);
       }
 
       // Always rethrow the error after logging
-      throw new Error(errorMessage);
+      throw withCause(errorMessage, error);
     }
   }
 
@@ -98,7 +109,10 @@ export class BchnRestClient {
     return this.fetchFromNode(`${path}/${blockhash}.${format}`, format);
   }
 
-  /** Returns the hash of the active-chain block at a height (v29.2.0+). */
+  /**
+   * Returns the hash of the active-chain block at a height (v29.2.0+).
+   * @note `bin` returns the hash in internal byte order, reversed compared to `json` and `hex`.
+   */
   async getBlockHashByHeight<TFormat extends formatOptions = 'json'>(
     height: number, format:TFormat = 'json' as TFormat
   ) {

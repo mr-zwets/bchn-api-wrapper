@@ -50,11 +50,17 @@ export interface ValidateAddress {
   method: 'validateaddress';
   params: [string];
   response: {
-    isvalid: boolean;
+    isvalid: true;
     address: string;
-    scriptPubKey?: string;
+    scriptPubKey: string;
     isscript: boolean;
     istokenaware: boolean;
+  } | {
+    isvalid: false;
+    address?: undefined;
+    scriptPubKey?: undefined;
+    isscript?: undefined;
+    istokenaware?: undefined;
   };
 }
 

@@ -1,5 +1,5 @@
 import type { RpcClientConfig, RpcRequest, RpcRequestOptions } from "./interfaces/interfaces.js";
-import { getRandomId, validateAndConstructUrl } from "./utils/utils.js";
+import { getRandomId, validateAndConstructUrl, validateTimeout } from "./utils/utils.js";
 import { BchnHttpError, BchnRpcError, RetryLimitExceededError } from "./utils/errors.js";
 
 // RPC error code while the node is still starting up
@@ -30,7 +30,7 @@ export class BchnRpcClient {
     this.maxRetries = config.maxRetries ?? 0;
     this.retryDelayMs= config.retryDelayMs ?? 100;
     this.logger = config.logger === undefined ? console : config.logger;
-    this.timeoutMs = config.timeoutMs ?? 5000;
+    this.timeoutMs = validateTimeout(config.timeoutMs);
   }
 
   /**
@@ -82,10 +82,23 @@ export class BchnRpcClient {
         }
 
         this.logger?.warn(`Retrying request... (${attempt + 1}/${this.maxRetries})`);
-        await new Promise(res => setTimeout(res, this.retryDelayMs));  // Wait before retrying
+        await this.waitBeforeRetry();
         this.signal?.throwIfAborted();
       }
     }
+  }
+
+  // Waits for the retry delay, or until the caller aborts
+  private waitBeforeRetry(): Promise<void> {
+    return new Promise(resolve => {
+      const done = () => {
+        clearTimeout(timer);
+        this.signal?.removeEventListener('abort', done);
+        resolve();
+      };
+      const timer = setTimeout(done, this.retryDelayMs);
+      this.signal?.addEventListener('abort', done);
+    });
   }
 
   // Sends a single request, without retries
@@ -117,7 +130,7 @@ export class BchnRpcClient {
     if (typeof rpcError?.code === 'number') {
       throw new BchnRpcError({ code: rpcError.code, message: String(rpcError.message), method });
     }
-    if (!response.ok) throw new BchnHttpError(response.status, response.statusText);
+    if (!response.ok) throw new BchnHttpError(response.status, response.statusText, text);
     if (rpcError || result?.result === undefined) throw new Error('Invalid JSON-RPC response');
 
     return result.result;

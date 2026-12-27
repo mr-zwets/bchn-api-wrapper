@@ -131,7 +131,8 @@ export interface ChainInfo {
     block_preactivation_hash: string | null;
     block_postactivation_height: number | null;
     block_postactivation_hash: string | null;
-    software_expiration_time: number;
+    /** null when expiration is disabled with `-expire=0`. */
+    software_expiration_time: number | null;
   };
   warnings: string;
 }
@@ -142,15 +143,16 @@ export interface UtxosInfo {
   chainHeight: number;
   utxos: {
     scriptPubKey: {
-      addresses: string[];
+      /** Not present on outputs without a well-defined address, e.g. OP_RETURN. */
+      addresses?: string[];
       type: string;
       hex: string;
-      reqSigs: number;
+      /** Not present on outputs without a well-defined address, e.g. OP_RETURN. */
+      reqSigs?: number;
       asm: string;
     },
     value: number
     height: number
-    txvers: number
   }[]
   bitmap: string;
 }
@@ -166,6 +168,7 @@ export interface MempoolInfo {
   minrelaytxfee: number;
   permitbaremultisig: boolean;
   maxdatacarriersize: number;
+  total_fee: number;
 }
 
 /** Mempool contents indexed by txid with fee and dependency info. */
@@ -227,7 +230,7 @@ export interface TransactionInputWithPattern extends Omit<TransactionInput, 'scr
     asm: string;
     hex: string;
     byteCodePattern?: ByteCodePattern;
-    /** Only present on P2SH inputs. */
+    /** Only present on P2SH inputs in getBlockWithPatterns, not when fetching a single transaction. */
     redeemScript?: {
       asm: string;
       hex: string;

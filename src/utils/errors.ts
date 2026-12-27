@@ -11,14 +11,17 @@ export class BchnRpcError extends Error {
   }
 }
 
-/** HTTP error without a JSON-RPC error in the body, e.g. 401 for wrong credentials. */
+/** HTTP error, for RPC only without an RPC error in the body, e.g. 401 for wrong credentials. */
 export class BchnHttpError extends Error {
   readonly status: number;
+  /** Text returned with the error, e.g. the reason of a failed REST request. */
+  readonly body: string;
 
-  constructor(status: number, statusText: string) {
+  constructor(status: number, statusText: string, body = '') {
     super(`HTTP ${status} ${statusText}`.trim());
     this.name = 'BchnHttpError';
     this.status = status;
+    this.body = body.trim();
   }
 }
 

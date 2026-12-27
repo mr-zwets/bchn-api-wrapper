@@ -11,11 +11,19 @@ export interface BaseRpcClientConfig {
   retryDelayMs?: number;
   /** Defaults to `console`, use `null` to disable logging. */
   logger?: typeof console | null;
+  /**
+   * Max time per attempt in milliseconds (default 5000).
+   * @note Node.js' built-in fetch gives up after 5 minutes without a response, also with a higher timeout.
+   */
   timeoutMs?: number;
 }
 
 /** Options for `BchnRpcClient.withOptions()`. */
 export interface RpcRequestOptions {
+  /**
+   * Max time per attempt in milliseconds (default 5000).
+   * @note Node.js' built-in fetch gives up after 5 minutes without a response, also with a higher timeout.
+   */
   timeoutMs?: number;
   /** Aborts requests, including pending retries. */
   signal?: AbortSignal;
@@ -52,6 +60,10 @@ export interface RestClientConfig {
   url: string;
   /** Defaults to `console`, use `null` to disable logging. */
   logger?: typeof console | null;
+  /**
+   * Max time per attempt in milliseconds (default 5000).
+   * @note Node.js' built-in fetch gives up after 5 minutes without a response, also with a higher timeout.
+   */
   timeoutMs?: number;
 }
 
@@ -117,4 +129,28 @@ export interface TokenData {
     capability: 'none' | 'mutable' | 'minting';
     commitment: string;
   }
+}
+
+/** CashTokens data for a new output. */
+export interface TokenDataInput {
+  category: string;
+  /** Use a string for amounts above 53 bits. */
+  amount?: string | number;
+  nft?: {
+    capability?: 'none' | 'mutable' | 'minting';
+    commitment?: string;
+  }
+}
+
+/**
+ * Outputs of a new transaction, keyed by address with the BCH amount as value.
+ * Use the key `data` with a hex string (or an array, one push each) for an OP_RETURN output.
+ */
+export interface TransactionOutputsInput {
+  [addressOrData: string]: number | string | string[] | {
+    amount: number | string;
+    tokenData?: TokenDataInput;
+    /** Misspelling in the types up to v1.0.4. The node ignores it, which burns the tokens. */
+    tokendata?: never;
+  };
 }

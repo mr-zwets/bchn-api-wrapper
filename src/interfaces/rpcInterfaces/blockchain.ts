@@ -9,6 +9,7 @@ export interface FinalizeBlock {
   params: [
     blockhash: string
   ];
+  response: null;
 }
 
 /** Returns the hash of the best (tip) block in the most-work chain. */
@@ -64,7 +65,7 @@ interface BlockResponseBase {
 export interface GetBlockVerbosity0 extends GetBlockBase {
   params: [
     blockhash: string,
-    verbosity?: 0 | false
+    verbosity: 0 | false
   ];
   response: string
 }
@@ -101,15 +102,12 @@ export interface GetBlockVerbosity1PostAbla extends GetBlockBase {
   response: BlockResponseVerbosity1 & { ablastate: AblaState };
 }
 
-/** Verbosity 2 response: block with tx objects containing txid and fee. */
+/** Verbosity 2 response: block with full tx objects, fee is not present on the coinbase. */
 interface BlockResponseVerbosity2 extends BlockResponseBase {
-  tx: {
-    txid: string;
-    fee?: number;
-  }[];
+  tx: (Transaction & { fee?: number; hex: string })[];
 }
 
-/** Verbosity 2: Block with txid/fee objects - works for any block. */
+/** Verbosity 2: Block with full tx objects - works for any block. */
 export interface GetBlockVerbosity2 extends GetBlockBase {
   params: [
     blockhash: string,
@@ -118,7 +116,7 @@ export interface GetBlockVerbosity2 extends GetBlockBase {
   response: BlockResponseVerbosity2 & { ablastate?: AblaState };
 }
 
-/** Verbosity 2: Block with txid/fee objects - for blocks before ABLA activation (May 2024). */
+/** Verbosity 2: Block with full tx objects - for blocks before ABLA activation (May 2024). */
 export interface GetBlockVerbosity2PreAbla extends GetBlockBase {
   params: [
     blockhash: string,
@@ -127,7 +125,7 @@ export interface GetBlockVerbosity2PreAbla extends GetBlockBase {
   response: BlockResponseVerbosity2;
 }
 
-/** Verbosity 2: Block with txid/fee objects - for blocks after ABLA activation (May 2024). */
+/** Verbosity 2: Block with full tx objects - for blocks after ABLA activation (May 2024). */
 export interface GetBlockVerbosity2PostAbla extends GetBlockBase {
   params: [
     blockhash: string,
@@ -332,7 +330,8 @@ export interface GetBlockchainInfo {
       block_preactivation_hash: string | null;
       block_postactivation_height: number | null;
       block_postactivation_hash: string | null;
-      software_expiration_time: number;
+      /** null when expiration is disabled with `-expire=0`. */
+      software_expiration_time: number | null;
     };
   }
 }
@@ -357,7 +356,7 @@ export interface GetBlockHeaderBase {
   method: 'getblockheader';
   params: [
     hash_or_height: string| number,
-    verbosity?: boolean | number
+    verbosity?: boolean
   ];
 }
 
@@ -365,7 +364,7 @@ export interface GetBlockHeaderBase {
 export interface GetBlockHeaderVerbosity0 extends GetBlockHeaderBase {
   params: [
     hash_or_height: string| number,
-    verbosity?: false | 0
+    verbosity: false
   ];
   response: string;
 }
@@ -397,7 +396,7 @@ interface HeaderResponseBase {
 export interface GetBlockHeaderVerbosity1 extends GetBlockHeaderBase {
   params: [
     hash_or_height: string| number,
-    verbosity?: true | 1
+    verbosity?: true
   ];
   response: HeaderResponseBase & { ablastate?: AblaState };
 }
@@ -406,7 +405,7 @@ export interface GetBlockHeaderVerbosity1 extends GetBlockHeaderBase {
 export interface GetBlockHeaderVerbosity1PreAbla extends GetBlockHeaderBase {
   params: [
     hash_or_height: string| number,
-    verbosity?: true | 1
+    verbosity?: true
   ];
   response: HeaderResponseBase;
 }
@@ -415,7 +414,7 @@ export interface GetBlockHeaderVerbosity1PreAbla extends GetBlockHeaderBase {
 export interface GetBlockHeaderVerbosity1PostAbla extends GetBlockHeaderBase {
   params: [
     hash_or_height: string| number,
-    verbosity?: true | 1
+    verbosity?: true
   ];
   response: HeaderResponseBase & { ablastate: AblaState };
 }
@@ -424,21 +423,15 @@ export interface GetBlockHeaderVerbosity1PostAbla extends GetBlockHeaderBase {
 export interface GetBlockStats {
   method: 'getblockstats';
   params: [
-    hash_or_height: string| number,
-    stats?: string[]
+    hash_or_height: string| number
   ];
   response: {
     avgfee: number;
     avgfeerate: number;
     avgtxsize: number;
     blockhash: string;
-    feerate_percentiles: {
-      "10th_percentile_feerate": number;
-      "25th_percentile_feerate": number;
-      "50th_percentile_feerate": number;
-      "75th_percentile_feerate": number;
-      "90th_percentile_feerate": number;
-    };
+    /** The 10th, 25th, 50th, 75th and 90th percentile feerates. */
+    feerate_percentiles: [number, number, number, number, number];
     height: number;
     ins: number;
     maxfee: number;
@@ -460,7 +453,16 @@ export interface GetBlockStats {
     utxo_increase: number;
     utxo_size_inc: number;
   }
+}
 
+/** Returns only the selected statistics for a block. */
+export interface GetBlockStatsSelected {
+  method: 'getblockstats';
+  params: [
+    hash_or_height: string | number,
+    stats: (keyof GetBlockStats['response'])[]
+  ];
+  response: Partial<GetBlockStats['response']>;
 }
 
 /** Returns all known chain tips including forks. */
@@ -489,9 +491,12 @@ export interface GetChainTxStats {
     /** v29.1.0+ */
     window_final_block_height: number;
     window_block_count: number;
-    window_tx_count: number | undefined;
-    window_interval: number | undefined;
-    txrate: number;
+    /** Not present when window_block_count is 0. */
+    window_tx_count?: number;
+    /** Not present when window_block_count is 0. */
+    window_interval?: number;
+    /** Not present when window_interval is 0 or not present. */
+    txrate?: number;
   }
 }
 
@@ -515,21 +520,21 @@ interface GetDsProofBase {
 export interface GetDsProofVerbosity0 extends GetDsProofBase {
   params: [
     dspid_or_txid_or_outpoint: string | { txid: string; vout: number },
-    verbosity?: 0 | false,
+    verbosity: 0 | false,
     recursive?: boolean
   ];
   response: {
     hex: string;
     txid: string | null;
     path?: string[];  // Optional for recursive = true
-  };
+  } | null; // null when there is no proof
 }
 
 /** Verbosity 1: Double-spend proof with descendants. */
 export interface GetDsProofVerbosity1 extends GetDsProofBase {
   params: [
     dspid_or_txid_or_outpoint: string | { txid: string; vout: number },
-    verbosity?: 1,
+    verbosity: 1,
     recursive?: boolean
   ];
   response: {
@@ -537,7 +542,7 @@ export interface GetDsProofVerbosity1 extends GetDsProofBase {
     txid: string | null;
     path?: string[];  // Optional for recursive = true
     descendants?: string[]
-  };
+  } | null; // null when there is no proof
 }
 
 /** Verbosity 2: Double-spend proof with parsed outpoint. */
@@ -556,7 +561,7 @@ export interface GetDsProofVerbosity2 extends GetDsProofBase {
     };
     descendants?: string[];
     path?: string[];  // Optional for recursive = true
-  };
+  } | null; // null when there is no proof
 }
 
 /** Double-spend proof spender data. */
@@ -574,7 +579,12 @@ interface Spender {
 }
 
 /** Verbosity 3: Double-spend proof with full spender details. */
-export interface GetDsProofVerbosity3 extends GetDsProofVerbosity2 {
+export interface GetDsProofVerbosity3 extends GetDsProofBase {
+  params: [
+    dspid_or_txid_or_outpoint: string | { txid: string; vout: number },
+    verbosity: 3,
+    recursive?: boolean
+  ];
   response: {
     dspid: string;
     txid: string | null;
@@ -585,7 +595,7 @@ export interface GetDsProofVerbosity3 extends GetDsProofVerbosity2 {
     spenders: Spender[];
     descendants?: string[];
     path?: string[];  // Optional for recursive = true
-  };
+  } | null; // null when there is no proof
 }
 
 export interface GetDsProofListBase {
@@ -608,7 +618,7 @@ export interface GetDsProofListVerbosity0 extends GetDsProofListBase {
 /** Verbosity 1: List of double-spend proofs as hex with txid. */
 export interface GetDsProofListVerbosity1 extends GetDsProofListBase {
   params: [
-    verbosity?: 1,
+    verbosity: 1,
     include_orphans?: boolean
   ];
   response: {
@@ -620,7 +630,7 @@ export interface GetDsProofListVerbosity1 extends GetDsProofListBase {
 /** Verbosity 2: List of double-spend proofs with parsed outpoints. */
 export interface GetDsProofListVerbosity2 extends GetDsProofListBase {
   params: [
-    verbosity?: 2 | true,
+    verbosity: 2 | true,
     include_orphans?: boolean
   ];
   response: {
@@ -635,6 +645,10 @@ export interface GetDsProofListVerbosity2 extends GetDsProofListBase {
 
 /** Verbosity 3: List of double-spend proofs with full spender details. */
 export interface GetDsProofListVerbosity3 extends GetDsProofListBase {
+  params: [
+    verbosity: 3,
+    include_orphans?: boolean
+  ];
   response: {
     dspid: string;
     txid: string | null;
@@ -667,7 +681,7 @@ interface GetMempoolAncestorsBase {
   method: 'getmempoolancestors';
   params: [
     txid: string,
-    verbose?: boolean | number
+    verbose?: boolean
   ];
 }
 
@@ -675,7 +689,7 @@ interface GetMempoolAncestorsBase {
 export interface GetMempoolAncestorsVerbosity0 extends GetMempoolAncestorsBase {
   params: [
     txid: string,
-    verbose?: false | 0
+    verbose?: false
   ];
   response: string[];
 }
@@ -684,7 +698,7 @@ export interface GetMempoolAncestorsVerbosity0 extends GetMempoolAncestorsBase {
 export interface GetMempoolAncestorsVerbosity1 extends GetMempoolAncestorsBase {
   params: [
     txid: string,
-    verbose?: true | 1
+    verbose: true
   ];
   response: {
     [transactionid: string]: {
@@ -704,7 +718,7 @@ interface GetMempoolDescendantsBase {
   method: 'getmempooldescendants';
   params: [
     txid: string,
-    verbose?: boolean | number
+    verbose?: boolean
   ];
 }
 
@@ -712,7 +726,7 @@ interface GetMempoolDescendantsBase {
 export interface GetMempoolDescendantsVerbosity0 extends GetMempoolDescendantsBase {
   params: [
     txid: string,
-    verbose?: false | 0
+    verbose?: false
   ];
   response: string[];
 }
@@ -721,7 +735,7 @@ export interface GetMempoolDescendantsVerbosity0 extends GetMempoolDescendantsBa
 export interface GetMempoolDescendantsVerbosity1 extends GetMempoolDescendantsBase {
   params: [
     txid: string,
-    verbose?: true | 1
+    verbose: true
   ];
   response: {
     [transactionid: string]: {
@@ -776,14 +790,14 @@ export interface GetMempoolInfo {
 interface GetRawMempoolBase {
   method: 'getrawmempool';
   params: [
-    verbose?: boolean | number
+    verbose?: boolean
   ];
 }
 
 /** Verbosity 0: Returns all mempool txids as array. */
 export interface GetRawMempoolVerbosity0 extends GetRawMempoolBase {
   params: [
-    verbose?: false | 0
+    verbose?: false
   ];
   response: string[];
 }
@@ -791,7 +805,7 @@ export interface GetRawMempoolVerbosity0 extends GetRawMempoolBase {
 /** Verbosity 1: Returns all mempool txids with detailed info. */
 export interface GetRawMempoolVerbosity1 extends GetRawMempoolBase {
   params: [
-    verbose?: true | 1
+    verbose: true
   ];
   response: {
     [transactionid: string]: {
@@ -849,9 +863,7 @@ export interface GetTxOutProof {
 export interface GetTxOutSetInfo {
   method: 'gettxoutsetinfo';
   params: [
-    hash_type?: 'hash_serialized_3' | 'ecmh' | 'muhash',
-    hash_or_height?: string | number,
-    use_index?: boolean
+    hash_type?: 'hash_serialized_3'
   ];
   response: {
     height: number;
@@ -863,6 +875,59 @@ export interface GetTxOutSetInfo {
     disk_size: number;
     total_amount: number;
   }
+}
+
+/** Statistics shared by the other hash types of gettxoutsetinfo. */
+interface TxOutSetInfoBase {
+  height: number;
+  bestblock: string;
+  txouts: number;
+  bogosize: number;
+  total_amount: number;
+  /** Not present when coinstatsindex is used. */
+  transactions?: number;
+  /** Not present when coinstatsindex is used. */
+  disk_size?: number;
+  /** Only present when coinstatsindex is used. */
+  total_unspendable_amount?: number;
+  /** Only present when coinstatsindex is used. */
+  block_info?: {
+    prevout_spent: number;
+    coinbase: number;
+    new_outputs_ex_coinbase: number;
+    unspendable: number;
+    unspendables: {
+      genesis_block: number;
+      bip30: number;
+      scripts: number;
+      unclaimed_rewards: number;
+    };
+  };
+}
+
+interface GetTxOutSetInfoOtherBase<HashType extends string> {
+  method: 'gettxoutsetinfo';
+  params: [
+    hash_type: HashType,
+    /** Only available with coinstatsindex. */
+    hash_or_height?: string | number,
+    use_index?: boolean
+  ];
+}
+
+/** Returns UTXO set statistics without a hash (fastest). */
+export interface GetTxOutSetInfoNone extends GetTxOutSetInfoOtherBase<'none'> {
+  response: TxOutSetInfoBase;
+}
+
+/** Returns UTXO set statistics with the EC MultiSet hash. */
+export interface GetTxOutSetInfoEcmh extends GetTxOutSetInfoOtherBase<'ecmh'> {
+  response: TxOutSetInfoBase & { ecmh: string; ecmh_pubkey: string };
+}
+
+/** Returns UTXO set statistics with the MuHash hash. */
+export interface GetTxOutSetInfoMuhash extends GetTxOutSetInfoOtherBase<'muhash_testing'> {
+  response: TxOutSetInfoBase & { muhash_testing: string };
 }
 
 /** Permanently marks a block as invalid (cannot be part of best chain). */

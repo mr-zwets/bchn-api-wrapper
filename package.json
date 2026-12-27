@@ -11,7 +11,8 @@
   "scripts": {
     "prepare": "pnpm build",
     "build": "tsc",
-    "test": "vitest"
+    "test": "vitest",
+    "test:types": "tsc -p test"
   },
   "license": "ISC",
   "devDependencies": {

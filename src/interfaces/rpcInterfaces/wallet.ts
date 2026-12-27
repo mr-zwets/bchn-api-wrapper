@@ -1,7 +1,7 @@
 /* --- Wallet Commands --- */
 // progress 53/53
 
-import type { TokenData } from "../interfaces.js";
+import type { TokenData, TransactionOutputsInput } from "../interfaces.js";
 
 /** Marks an in-wallet transaction as abandoned (only works on unconfirmed tx). */
 export interface AbandonTransaction {
@@ -16,7 +16,8 @@ export interface AbandonTransaction {
 export interface AbortRescan {
   method: 'abortrescan';
   params: [];
-  response: null;
+  /** true if a running rescan was aborted. */
+  response: boolean;
 }
 
 /** Adds a multisig address to the wallet. */
@@ -78,7 +79,7 @@ export interface DumpPrivKey {
   response: string;
 }
 
-/** Encrypts wallet with passphrase (requires restart). */
+/** Encrypts the wallet with a passphrase. This generates a new HD seed, so make a new backup afterwards. */
 export interface EncryptWallet {
   method: 'encryptwallet';
   params: [
@@ -117,8 +118,9 @@ export interface GetAddressInfo {
     sigsrequired?: number;
     pubkey?: string;
     embedded?: object;
-    iscompressed: boolean;
-    label: string;
+    iscompressed?: boolean;
+    addresses?: string[];
+    label?: string;
     timestamp?: number;
     hdkeypath?: string;
     hdseedid?: string;
@@ -201,8 +203,11 @@ export interface GetTransaction {
     /** Only present on coinbase transactions. */
     generated?: boolean;
     walletconflicts: string[];
+    comment?: string;
+    to?: string;
     details: {
       address?: string;
+      involvesWatchonly?: boolean;
       category: 'send' | 'receive' | 'generate' | 'immature' | 'orphan';
       amount: number;
       label?: string;
@@ -234,8 +239,9 @@ export interface GetWalletInfo {
     txcount: number;
     keypoololdest: number;
     keypoolsize: number;
-    keypoolsize_hd_internal: number;
-    unlocked_until: number;
+    keypoolsize_hd_internal?: number;
+    /** Only present on encrypted wallets, 0 when locked. */
+    unlocked_until?: number;
     paytxfee: number;
     hdseedid?: string;
     hdmasterkeyid?: string;
@@ -252,7 +258,7 @@ export interface ImportAddress {
     rescan?: boolean,
     p2sh?: boolean
   ];
-  response: number;
+  response: null;
 }
 
 /** Imports multiple addresses/scripts/keys. */
@@ -336,15 +342,8 @@ export interface KeyPoolRefill {
 export interface ListAddressGroupings {
   method: 'listaddressgroupings';
   params: [];
-  response: [
-    [
-      {
-        address: string;
-        amount: number;
-        label?: string;
-      }[]
-    ][]
-  ];
+  /** Groups of addresses whose common ownership is public. */
+  response: [address: string, amount: number, label?: string][][];
 }
 
 /** Returns all labels in the wallet. */
@@ -404,6 +403,7 @@ export interface ListReceivedByLabel {
 /** Wallet transaction representation. */
 interface TransactionWallet {
   address?: string;
+  involvesWatchonly?: boolean;
   category: 'send' | 'receive' | 'generate' | 'immature' | 'orphan';
   amount: number;
   vout: number;
@@ -693,15 +693,9 @@ export interface WalletCreateFundedPsbt {
     inputs: {
       txid: string;
       vout: number;
-      sequence: number;
+      sequence?: number;
     }[],
-    outputs: {
-      address?: number | string | {
-        amount: number | string;
-        tokenData?: TokenData;
-      };
-      data?: string | string[];
-    }[],
+    outputs: TransactionOutputsInput[] | TransactionOutputsInput,
     locktime?: number,
     options?: {
       include_unsafe?: boolean;

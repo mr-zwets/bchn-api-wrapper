@@ -15,6 +15,8 @@ export type {
   BlockInfoWithPatterns,
   ChainInfo,
   HeaderInfo,
+  HeaderInfoPostAbla,
+  HeaderInfoPreAbla,
   MempoolContent,
   MempoolInfo,
   SpentTxOut,

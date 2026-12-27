@@ -1,19 +1,25 @@
-import type { RpcClientConfig, RpcRequest } from "./interfaces/interfaces.js";
+import type { RpcClientConfig, RpcRequest, RpcRequestOptions } from "./interfaces/interfaces.js";
 import { getRandomId, validateAndConstructUrl } from "./utils/utils.js";
-import { RetryLimitExceededError } from "./utils/errors.js";
+import { BchnHttpError, BchnRpcError, RetryLimitExceededError } from "./utils/errors.js";
+
+// RPC error code while the node is still starting up
+const RPC_IN_WARMUP = -28
 
 /** RPC client for full BCHN node interaction via JSON-RPC. */
 export class BchnRpcClient {
+  private config: RpcClientConfig
   private url: string
   private rpcUser: string
   private rpcPassword: string
 
   private maxRetries: number // number of retries before throwing an exception
   private retryDelayMs: number // delay between each retry
-  private logger: typeof console // logger
+  private logger: typeof console | null // logger
   private timeoutMs: number // max timeout for each retry
+  private signal: AbortSignal | undefined // aborts requests, set through withOptions
 
   constructor(config: RpcClientConfig){
+    this.config = config
     this.url = validateAndConstructUrl(config)
     if(!config.rpcUser) throw new Error('Need to provide rpcUser in config')
     if(!config.rpcPassword) throw new Error('Need to provide rpcPassword in config')
@@ -23,12 +29,26 @@ export class BchnRpcClient {
     // optional config
     this.maxRetries = config.maxRetries ?? 0;
     this.retryDelayMs= config.retryDelayMs ?? 100;
-    this.logger = config.logger ?? console;
+    this.logger = config.logger === undefined ? console : config.logger;
     this.timeoutMs = config.timeoutMs ?? 5000;
   }
 
   /**
+   * Returns a client for the same node with a different timeout and/or an abort signal.
+   * @example
+   * await client.withOptions({ timeoutMs: 120_000 }).request<GenerateToAddress>("generatetoaddress", 500, address);
+   */
+  withOptions(options: RpcRequestOptions): BchnRpcClient {
+    const client = new BchnRpcClient({ ...this.config, timeoutMs: options.timeoutMs ?? this.timeoutMs });
+    client.signal = options.signal ?? this.signal;
+    return client;
+  }
+
+  /**
    * Sends a typed RPC request to the BCHN node.
+   * @throws {BchnRpcError} if the node returns an error, with the error `code`.
+   * @throws {BchnHttpError} for other HTTP errors that are not retried, e.g. 401.
+   * @throws {RetryLimitExceededError} if no attempt got a proper answer, with the last error as `cause`.
    * @example
    * const result = await client.request<GetBlockCount>("getblockcount");
    * const block = await client.request<GetBlockVerbosity1>("getblock", hash, 1);
@@ -37,64 +57,76 @@ export class BchnRpcClient {
     endpoint: T['method'],
     ...params: T['params']
   ): Promise<T['response']> {
-    const auth = Buffer.from(`${this.rpcUser}:${this.rpcPassword}`).toString('base64');
+    const body = JSON.stringify({ jsonrpc: '2.0', method: endpoint, params, id: getRandomId() });
 
-    // Retry logic
-    for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
+    for (let attempt = 0; ; attempt++) {
       try {
-        // Send the request with a timeout and retries
-        const response = await fetch(this.url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Basic ${auth}`
-          },
-          body: JSON.stringify({ jsonrpc: '2.0', method: endpoint, params, id: getRandomId() }),
-          signal: AbortSignal.timeout(this.timeoutMs),
-        });
-
-        const result = await response.json();
-
-        // Handle response errors
-        if (!response.ok || result.error) {
-          throw new Error(`Error: ${result.error?.message || response.statusText}`);
-        }
-
-        return result.result as T['response'];  // Return the result if successful
-
+        return await this.send(endpoint, body) as T['response'];
       } catch (error) {
-        let errorMessage: string | undefined
+        // An abort by the caller is not a failure of the node
+        this.signal?.throwIfAborted();
 
-        // Check if the error is due to timeout or other fetch-related issues
-        if(typeof error == 'string'){
-          errorMessage = error
-          this.logger.error(error)
-        }
-        else if (error instanceof DOMException && error.name === 'TimeoutError') {
-          // If error is an instance DOMException TimeoutError
-          errorMessage = error.message
-          this.logger.error(`Request timed out after ${this.timeoutMs} ms`);
-        }
-        else if (error instanceof Error) {
-          // If error is an instance of Error, you can safely access its properties
-          errorMessage = error.message
-          this.logger.error(`Request failed with error: ${error.message}`);
+        const isTimeout = error instanceof DOMException && error.name === 'TimeoutError';
+        const message = error instanceof Error ? error.message : String(error);
+        this.logger?.error(isTimeout
+          ? `Request timed out after ${this.timeoutMs} ms`
+          : `Request failed with error: ${message}`
+        );
 
+        if (!isRetryable(error)) throw error;
+
+        if (attempt >= this.maxRetries) {
+          // Keep the error code accessible when the node is still warming up
+          if (error instanceof BchnRpcError) throw error;
+          throw new RetryLimitExceededError(`Request failed after ${attempt + 1} attempts: ${message}`, error);
         }
 
-        // Retry if allowed
-        if (attempt < this.maxRetries) {
-          this.logger.warn(`Retrying request... (${attempt + 1}/${this.maxRetries})`);
-          await new Promise(res => setTimeout(res, this.retryDelayMs));  // Wait before retrying
-        } else {
-          // If no retries are left, throw the final error
-          throw new RetryLimitExceededError(`Request failed after ${this.maxRetries + 1} attempts: ${errorMessage}`);
-        }
+        this.logger?.warn(`Retrying request... (${attempt + 1}/${this.maxRetries})`);
+        await new Promise(res => setTimeout(res, this.retryDelayMs));  // Wait before retrying
+        this.signal?.throwIfAborted();
       }
     }
-
-    // This line ensures TypeScript is satisfied that a value will always be returned, but
-    // it should never be reached if the retries fail, as the last attempt should throw an error.
-    throw new Error('Request failed unexpectedly');
   }
+
+  // Sends a single request, without retries
+  private async send(method: string, body: string): Promise<unknown> {
+    const auth = Buffer.from(`${this.rpcUser}:${this.rpcPassword}`).toString('base64');
+    const timeout = AbortSignal.timeout(this.timeoutMs);
+
+    const response = await fetch(this.url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Basic ${auth}`
+      },
+      body,
+      signal: this.signal ? AbortSignal.any([this.signal, timeout]) : timeout,
+    });
+
+    // The body can be empty or not JSON, e.g. for a 401 or a proxy error
+    const text = await response.text();
+    let result: any;
+    try {
+      result = JSON.parse(text);
+    } catch {
+      result = undefined;
+    }
+
+    // The node also uses HTTP 500 and 404 for RPC errors, so check the body before the status
+    const rpcError = result?.error;
+    if (typeof rpcError?.code === 'number') {
+      throw new BchnRpcError({ code: rpcError.code, message: String(rpcError.message), method });
+    }
+    if (!response.ok) throw new BchnHttpError(response.status, response.statusText);
+    if (rpcError || result?.result === undefined) throw new Error('Invalid JSON-RPC response');
+
+    return result.result;
+  }
+}
+
+// Only retry failures that can go away by themselves, not errors the node would return again
+function isRetryable(error: unknown): boolean {
+  if (error instanceof BchnRpcError) return error.code === RPC_IN_WARMUP;
+  if (error instanceof BchnHttpError) return error.status >= 500;
+  return true;
 }

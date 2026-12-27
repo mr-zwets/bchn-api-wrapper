@@ -20,7 +20,7 @@ The `BchnRestClient` uses a class with unique methods for each of the endpoints.
 
 The `BchnRpcClient` uses a request function which uses generics to type arguments and responses.
 
-The **REST API** is ideal for **read-only** access to general blockchain information such as transactions, blocks, and UTXO data. In contrast, the **RPC API** allows for **full interaction** with the Bitcoin Cash node, including managing the built-in wallet, sending transactions, performing mining operations, and issuing control commands like pruning or stopping the node. While the REST API provides 14 endpoints, the RPC API offers a much broader set of 137 commands.
+The **REST API** is ideal for **read-only** access to general blockchain information such as transactions, blocks, and UTXO data. In contrast, the **RPC API** allows for **full interaction** with the Bitcoin Cash node, including managing the built-in wallet, sending transactions, performing mining operations, and issuing control commands like pruning or stopping the node. While the REST API provides 14 endpoints, the RPC API offers a much broader set of 137 commands, plus typed interfaces for 5 hidden commands which are useful on regtest, such as `setmocktime`.
 
 ## Configuration
 
@@ -57,7 +57,7 @@ pnpm install @mr-zwets/bchn-api-wrapper
 
 The `BchnRestClient` is a wrapper over the 14 BCHN REST-endpoints. For the list of the BCHN REST-endpoints see the [REST documentation](https://docs.bitcoincashnode.org/doc/REST-interface/).
 
-The `RestClientConfig` object accepts optional parameters for `logger` & `timeoutMs`
+The `RestClientConfig` object accepts optional parameters for `logger` & `timeoutMs`. Use `logger: null` to disable logging.
 
 ### REST example
 
@@ -85,7 +85,13 @@ console.log(JSON.stringify(fullBlockInfo))
 
 The `BchnRpcClient` is a thin type-wrapper over the actual RPC endpoints, with request interfaces for each endpoint. For a complete list of all BCHN RPC-endpoints see the [RPC documentation](https://docs.bitcoincashnode.org/doc/json-rpc/).
 
-The `RpcClientConfig` object accepts optional parameters for `logger`, `timeoutMs`, `retryDelayMs` & `maxRetries`
+The `RpcClientConfig` object accepts optional parameters for `logger`, `timeoutMs`, `retryDelayMs` & `maxRetries`. Use `logger: null` to disable logging.
+
+Use `withOptions` to change the timeout or pass an abort signal for specific calls:
+
+```ts
+await rpcClient.withOptions({ timeoutMs: 120_000 }).request<GenerateToAddress>("generatetoaddress", 500, address)
+```
 
 The library does not currently support making batched RPC requests.
 
@@ -111,6 +117,23 @@ console.log(`The latest blockhash is ${latestBlockHash}`)
 const fullBlockInfo = await rpcClient.request<GetBlockVerbosity1>("getblock", latestBlockHash, 1)
 console.log(JSON.stringify(fullBlockInfo))
 ```
+
+### RPC errors
+
+- `BchnRpcError`: the node returned an error. Has the `code` and `method`, and is only retried while the node is warming up (`-28`).
+- `BchnHttpError`: HTTP error without an RPC error, such as a `401` for wrong credentials. Has the `status`.
+- `RetryLimitExceededError`: a timeout, connection failure or HTTP 5xx that remained after `maxRetries`. The last error is the `cause`.
+
+```ts
+try {
+  await rpcClient.request<SendRawTransaction>("sendrawtransaction", txHex)
+} catch (error) {
+  if (error instanceof BchnRpcError && error.code === -26) console.log(`Rejected: ${error.message}`)
+  else throw error
+}
+```
+
+Retries are off by default. Be careful with `maxRetries` for calls like `sendtoaddress`: a request that timed out may still have been executed by the node.
 
 ### Run Tests
 

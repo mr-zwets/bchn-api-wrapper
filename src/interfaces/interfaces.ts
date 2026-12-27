@@ -2,10 +2,23 @@
 export interface BaseRpcClientConfig {
   rpcUser: string;
   rpcPassword: string;
+  /**
+   * Retries after a timeout, connection failure, HTTP 5xx or while the node is warming up (default 0).
+   * Errors returned by the node are not retried.
+   * @note A timed out call may still have been executed, so retrying e.g. `sendtoaddress` can pay twice.
+   */
   maxRetries?: number;
   retryDelayMs?: number;
-  logger?: typeof console ;
+  /** Defaults to `console`, use `null` to disable logging. */
+  logger?: typeof console | null;
   timeoutMs?: number;
+}
+
+/** Options for `BchnRpcClient.withOptions()`. */
+export interface RpcRequestOptions {
+  timeoutMs?: number;
+  /** Aborts requests, including pending retries. */
+  signal?: AbortSignal;
 }
 
 /** RPC client config using a full URL (e.g., "http://localhost:8332"). */
@@ -37,7 +50,8 @@ export interface RpcRequest {
 /** REST client configuration. */
 export interface RestClientConfig {
   url: string;
-  logger?: typeof console ;
+  /** Defaults to `console`, use `null` to disable logging. */
+  logger?: typeof console | null;
   timeoutMs?: number;
 }
 

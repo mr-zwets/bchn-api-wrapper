@@ -5,7 +5,7 @@ type jsonResult = { method: string; params?: unknown[] } | null | undefined
 
 const localhostUrl = 'http://localhost:8332';
 
-const server: SetupServerApi = setupServer(
+export const server: SetupServerApi = setupServer(
   // Mock endpoint with a delay to simulate timeout
   http.get(`${localhostUrl}/rest/chaininfo.json`, async() => {
     // Introduce a delay longer than the timeout setting to simulate a timeout scenario

@@ -26,6 +26,7 @@ TypeScript library providing type-safe wrappers for Bitcoin Cash Node (BCHN) JSO
 - Wraps 137 RPC commands for full node interaction
 - Single generic `request<T extends RpcRequest>()` method
 - Type safety achieved through discriminated union interfaces
+- Errors: `BchnRpcError` (node error with `code`), `BchnHttpError`, `RetryLimitExceededError` (`src/utils/errors.ts`)
 - Each RPC command interface defines: `method`, `params[]`, and `response` type
 
 ### Interface Organization
@@ -34,11 +35,12 @@ TypeScript library providing type-safe wrappers for Bitcoin Cash Node (BCHN) JSO
 src/interfaces/
 ├── interfaces.ts              # Config types, RpcRequest base, shared types
 ├── restInterfaces/            # REST response types
-└── rpcInterfaces/             # 137 RPC command interfaces across 9 files
+└── rpcInterfaces/             # 137 RPC command interfaces across 9 files, plus hidden.ts
     ├── blockchain.ts          # 33 commands
     ├── wallet.ts              # 53 commands
     ├── rawtransactions.ts
     ├── network.ts             # 14 commands
+    ├── hidden.ts              # 5 commands not listed by the node's help
     ├── mining.ts
     ├── control.ts             # 6 commands
     ├── util.ts

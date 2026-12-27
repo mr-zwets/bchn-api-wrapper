@@ -20,12 +20,12 @@ import { validateUrl } from "./utils/utils.js";
 export class BchnRestClient {
   private baseUrl: string;
   private timeoutMs: number;
-  private logger: Console;
+  private logger: Console | null;
 
   constructor(config: RestClientConfig) {
     this.baseUrl = validateUrl(config.url);
     this.timeoutMs = config.timeoutMs ?? 5000;
-    this.logger = config.logger ?? console;
+    this.logger = config.logger === undefined ? console : config.logger;
   }
 
   private async fetchFromNode<T, TFormat extends formatOptions>(
@@ -55,13 +55,13 @@ export class BchnRestClient {
       // Check if the error is due to timeout or other fetch-related issues
       if (typeof error === 'string') {
         errorMessage = error;
-        this.logger.error(error);
+        this.logger?.error(error);
       } else if (error instanceof DOMException && error.name === 'TimeoutError') {
         // If error is an instance DOMException TimeoutError
         errorMessage = 'Request timed out';
-        this.logger.error(`Request to ${endpoint} timed out after ${this.timeoutMs} ms`);
+        this.logger?.error(`Request to ${endpoint} timed out after ${this.timeoutMs} ms`);
       } else {
-        this.logger.error(`Unknown error occurred during request to ${endpoint}`);
+        this.logger?.error(`Unknown error occurred during request to ${endpoint}`);
         throw new Error(`Unknown error: ${error}`);
       }
 

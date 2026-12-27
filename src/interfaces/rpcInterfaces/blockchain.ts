@@ -879,7 +879,8 @@ export interface ReconsiderBlock {
 export interface SaveMempool {
   method: 'savemempool';
   params: [];
-  response: null;
+  /** Path of the saved file (v29.2.0+, `null` on older nodes). */
+  response: { filename: string };
 }
 
 /** Scans UTXO set for outputs matching descriptors. */
@@ -895,12 +896,22 @@ export interface ScanTxOutSet {
   response: {
     success: boolean;
     searched_items: number;
+    /** Chain tip height the scan was done against (v29.2.0+). */
+    height: number;
+    /** Chain tip hash the scan was done against (v29.2.0+). */
+    bestblock: string;
     unspents: Array<{
       txid: string;
       vout: number;
       scriptPubKey: string;
       amount: number;
+      /** v29.2.0+ */
+      coinbase: boolean;
       height: number;
+      /** v29.2.0+ */
+      blockhash: string;
+      /** v29.2.0+ */
+      confirmations: number;
       tokenData?: TokenData;
     }>;
     total_amount: number;

@@ -19,6 +19,14 @@ const server: SetupServerApi = setupServer(
     return HttpResponse.json({})
   }),
 
+  http.get(`${localhostUrl}/rest/blockhashbyheight/5.json`, () => {
+    return HttpResponse.json({ blockhash: 'aa' })
+  }),
+
+  http.get(`${localhostUrl}/rest/blockhashbyheight/5.hex`, () => {
+    return HttpResponse.text('aa')
+  }),
+
   http.post(`${localhostUrl}`, async ({ request }) => {
     const json = await request.json() as jsonResult;
 

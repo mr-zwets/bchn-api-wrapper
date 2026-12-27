@@ -1,5 +1,10 @@
 import type { Transaction } from "../interfaces.js";
 
+/** Block hash at a given height (v29.2.0+). */
+export interface BlockHashByHeight {
+  blockhash: string;
+}
+
 /** Adaptive Block Limit Algorithm state (activated May 2024). */
 export interface AblaState {
   epsilon: number;

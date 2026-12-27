@@ -12,18 +12,18 @@ pnpm test <file>    # Run a specific test file
 
 ## Architecture
 
-TypeScript library providing type-safe wrappers for Bitcoin Cash Node (BCHN) JSON-RPC and REST interfaces. Types compatible with **BCHN v29.0.0**. Zero runtime dependencies.
+TypeScript library providing type-safe wrappers for Bitcoin Cash Node (BCHN) JSON-RPC and REST interfaces. Types compatible with **BCHN v29.2.0**. Zero runtime dependencies.
 
 ### Two Client Classes
 
 **BchnRestClient** (`src/restClient.ts`)
-- Wraps 11 REST endpoints for read-only blockchain access-
+- Wraps 12 REST endpoints for read-only blockchain access-
 - Class with dedicated methods for each endpoint
 - Supports format options (`json`, `hex`, `bin`) via conditional return types
 - Uses function overloads for type-safe returns based on parameters (e.g., `getBlock` with `includeTxDetails`)
 
 **BchnRpcClient** (`src/rpcClient.ts`)
-- Wraps 136 RPC commands for full node interaction
+- Wraps 137 RPC commands for full node interaction
 - Single generic `request<T extends RpcRequest>()` method
 - Type safety achieved through discriminated union interfaces
 - Each RPC command interface defines: `method`, `params[]`, and `response` type
@@ -34,9 +34,9 @@ TypeScript library providing type-safe wrappers for Bitcoin Cash Node (BCHN) JSO
 src/interfaces/
 ├── interfaces.ts              # Config types, RpcRequest base, shared types
 ├── restInterfaces/            # REST response types
-└── rpcInterfaces/             # 136 RPC command interfaces across 9 files
+└── rpcInterfaces/             # 137 RPC command interfaces across 9 files
     ├── blockchain.ts          # 33 commands
-    ├── wallet.ts              # 52 commands
+    ├── wallet.ts              # 53 commands
     ├── rawtransactions.ts
     ├── network.ts             # 14 commands
     ├── mining.ts

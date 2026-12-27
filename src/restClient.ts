@@ -1,5 +1,6 @@
 import type { RestClientConfig, formatOptions, ResponseType } from "./interfaces/interfaces.js";
 import type {
+  BlockHashByHeight,
   BlockInfoNoTxDetails,
   BlockInfoTxDetails,
   BlockInfoWithPatterns,
@@ -89,6 +90,13 @@ export class BchnRestClient {
   ): Promise<any> {
     const path = includeTxDetails ? 'block' : 'block/notxdetails';
     return this.fetchFromNode(`${path}/${blockhash}.${format}`, format);
+  }
+
+  /** Returns the hash of the active-chain block at a height (v29.2.0+). */
+  async getBlockHashByHeight<TFormat extends formatOptions = 'json'>(
+    height: number, format:TFormat = 'json' as TFormat
+  ) {
+    return this.fetchFromNode<BlockHashByHeight, TFormat>(`blockhashbyheight/${height}.${format}`, format);
   }
 
   /** Returns block headers starting from a specific block hash. */

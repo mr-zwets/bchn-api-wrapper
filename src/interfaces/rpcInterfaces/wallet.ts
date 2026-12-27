@@ -1,5 +1,5 @@
 /* --- Wallet Commands --- */
-// progress 52/52
+// progress 53/53
 
 import type { TokenData } from "../interfaces.js";
 
@@ -187,6 +187,8 @@ export interface GetTransaction {
     fee?: number;
     confirmations: number;
     blockhash?: string;
+    /** v29.2.0+ */
+    blockheight?: number;
     blockindex?: number;
     blocktime?: number;
     txid: string;
@@ -195,7 +197,7 @@ export interface GetTransaction {
     'bip125-replaceable': 'yes' | 'no' | 'unknown';
     details: {
       address: string;
-      category: 'send' | 'receive';
+      category: 'send' | 'receive' | 'generate' | 'immature' | 'orphan';
       amount: number;
       label?: string;
       vout: number;
@@ -396,12 +398,14 @@ export interface ListReceivedByLabel {
 /** Wallet transaction representation. */
 interface TransactionWallet {
   address?: string;
-  category: 'send' | 'receive';
+  category: 'send' | 'receive' | 'generate' | 'immature' | 'orphan';
   amount: number;
   vout: number;
   fee?: number;
   confirmations: number;
   blockhash?: string;
+  /** v29.2.0+ */
+  blockheight?: number;
   blockindex?: number;
   blocktime?: number;
   txid: string;
@@ -420,7 +424,11 @@ export interface ListSinceBlock {
     blockhash?: string,
     target_confirmations?: number,
     include_watchonly?: boolean,
-    include_removed?: boolean
+    include_removed?: boolean,
+    /** v29.2.0+ */
+    include_change?: boolean,
+    /** Only return incoming entries for this label (v29.2.0+). */
+    label?: string
   ];
   response: {
     transactions: TransactionWallet[];
@@ -456,6 +464,8 @@ export interface ListUnspent {
       minimumSumAmount?: number | string;
       includeTokens?: boolean;
       tokensOnly?: boolean;
+      /** v29.2.0+ */
+      include_immature_coinbase?: boolean;
     }
   ];
   response: ListUnspentItem[];
@@ -638,6 +648,20 @@ export interface SignRawTransactionWithWallet {
       sequence: number;
       error: string;
     }[];
+  };
+}
+
+/** Calculates the wallet balance change of signing and broadcasting transaction(s) (v29.2.0+). */
+export interface SimulateRawTransaction {
+  method: 'simulaterawtransaction';
+  params: [
+    rawtxs: string[],
+    options?: {
+      include_watchonly?: boolean;
+    }
+  ];
+  response: {
+    balance_change: number;
   };
 }
 

@@ -1,5 +1,5 @@
 /* --- Util Commands --- */
-// progress 5/5
+// progress 6/6
 
 /** Creates a multisig address (without adding to wallet). */
 export interface CreateMultisig {
@@ -19,6 +19,20 @@ export interface EstimateFee {
   method: 'estimatefee';
   params: [];
   response: number;
+}
+
+/** Returns the sync status of one or all indices running in the node. */
+export interface GetIndexInfo {
+  method: 'getindexinfo';
+  params: [
+    index_name?: string
+  ];
+  response: {
+    [indexName: string]: {
+      synced: boolean;
+      best_block_height: number;
+    };
+  };
 }
 
 /** Signs a message with a private key (returns base64 signature). */

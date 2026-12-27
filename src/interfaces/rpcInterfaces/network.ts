@@ -1,5 +1,5 @@
 /* --- Network Commands --- */
-// progress 14/14
+// progress 13/13, plus getexcessiveblock (removed in v29.2.0)
 
 /** Adds or removes a node from the addnode list. */
 export interface AddNode {
@@ -54,7 +54,10 @@ export interface GetConnectionCount {
   response: number
 }
 
-/** Returns the excessive block size setting. */
+/**
+ * Returns the excessive block size setting.
+ * @deprecated Removed in BCHN v29.2.0, only works on older nodes.
+ */
 export interface GetExcessiveBlock {
   method: 'getexcessiveblock';
   params: [];
@@ -152,6 +155,8 @@ export interface GetPeerInfo {
     subver: string;
     inbound: boolean;
     addnode: boolean;
+    /** v29.2.0+ */
+    connection_type: 'outbound-full-relay' | 'inbound' | 'manual' | 'addr-fetch' | 'feeler';
     startingheight: number;
     banscore: number;
     synced_headers: number;
@@ -178,9 +183,13 @@ export interface ListBanned {
   params: [];
   response: {
     address: string;
-    banned_until: number;
     ban_created: number;
+    banned_until: number;
     ban_reason: string;
+    /** Ban duration in seconds (v29.2.0+). */
+    ban_duration: number;
+    /** Seconds until the ban expires (v29.2.0+). */
+    time_remaining: number;
   }[];
 }
 

@@ -32,3 +32,14 @@ describe('BchnRestClient Timeout Handling', () => {
     await expect(restClient.getMempoolInfo()).resolves.toEqual({});
   });
 });
+
+describe('BchnRestClient getBlockHashByHeight', () => {
+  const restClient = new BchnRestClient({ url: localhostUrl });
+
+  it('should return an object for json and a string for hex', async () => {
+    const json = await restClient.getBlockHashByHeight(5);
+    expect(json.blockhash).toBe('aa');
+    const hex: string = await restClient.getBlockHashByHeight(5, 'hex');
+    expect(hex).toBe('aa');
+  });
+});

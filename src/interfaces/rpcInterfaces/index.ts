@@ -1,7 +1,7 @@
 // For the full list of commands see the documentation on
 // https://docs.bitcoincashnode.org/doc/json-rpc/
 
-// Total progress 136/136 (100%)
+// Total progress 137/137 (100%) for BCHN v29.2.0, plus getexcessiveblock which was removed in v29.2.0
 
 export * from './blockchain.js';
 export * from './control.js';

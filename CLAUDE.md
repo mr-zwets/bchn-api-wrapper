@@ -17,7 +17,7 @@ TypeScript library providing type-safe wrappers for Bitcoin Cash Node (BCHN) JSO
 ### Two Client Classes
 
 **BchnRestClient** (`src/restClient.ts`)
-- Wraps 12 REST endpoints for read-only blockchain access-
+- Wraps 14 REST endpoints for read-only blockchain access-
 - Class with dedicated methods for each endpoint
 - Supports format options (`json`, `hex`, `bin`) via conditional return types
 - Uses function overloads for type-safe returns based on parameters (e.g., `getBlock` with `includeTxDetails`)

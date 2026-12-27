@@ -1,4 +1,4 @@
-import type { Transaction } from "../interfaces.js";
+import type { TokenData, Transaction, TransactionInput } from "../interfaces.js";
 
 /** Block hash at a given height (v29.2.0+). */
 export interface BlockHashByHeight {
@@ -179,7 +179,11 @@ export interface TxDetails extends Transaction {
 export interface ByteCodePattern {
   fingerprint: string;
   pattern: string;
-  patternArgsInfo?: string[];
+  patternAsm: string;
+  /** Data pushes of the script. */
+  data: string[];
+  /** Only present if the script could not be parsed. */
+  error?: true;
 }
 
 /** Script with optional bytecode pattern metadata (v29.0.0+). */
@@ -191,27 +195,37 @@ export interface ScriptPubKeyWithPattern {
   byteCodePattern?: ByteCodePattern;
 }
 
+/** Output script with optional bytecode pattern metadata (v29.0.0+). */
+export interface OutputScriptPubKeyWithPattern {
+  asm: string;
+  hex: string;
+  type: ScriptPubKeyWithPattern['type'];
+  /** Not present on outputs without a well-defined address, e.g. OP_RETURN. */
+  reqSigs?: number;
+  /** Not present on outputs without a well-defined address, e.g. OP_RETURN. */
+  addresses?: string[];
+  byteCodePattern?: ByteCodePattern;
+}
+
 /** Transaction input with prevout and pattern info (v29.0.0+). */
-export interface TransactionInputWithPattern {
-  txid: string;
-  vout: number;
+export interface TransactionInputWithPattern extends Omit<TransactionInput, 'scriptSig'> {
   scriptSig: {
     asm: string;
     hex: string;
+    byteCodePattern?: ByteCodePattern;
+    /** Only present on P2SH inputs. */
+    redeemScript?: {
+      asm: string;
+      hex: string;
+      byteCodePattern: ByteCodePattern & { p2shType: 'p2sh20' | 'p2sh32' };
+    };
   };
-  sequence: number;
   prevout?: {
     generated: boolean;
     height: number;
     value: number;
     scriptPubKey: ScriptPubKeyWithPattern;
-  };
-  redeemScript?: {
-    asm: string;
-    hex: string;
-    type: string;
-    byteCodePattern?: ByteCodePattern;
-    p2shType?: string;
+    tokenData?: TokenData;
   };
 }
 
@@ -219,7 +233,8 @@ export interface TransactionInputWithPattern {
 export interface TransactionOutputWithPattern {
   value: number;
   n: number;
-  scriptPubKey: ScriptPubKeyWithPattern;
+  scriptPubKey: OutputScriptPubKeyWithPattern;
+  tokenData?: TokenData;
 }
 
 /** Transaction with bytecode patterns and optional fee (v29.0.0+). */
@@ -231,11 +246,36 @@ export interface TxDetailsWithPatterns {
   locktime: number;
   vin: TransactionInputWithPattern[];
   vout: TransactionOutputWithPattern[];
-  blockhash: string;
+  /** Only present on confirmed transactions fetched by txid. */
+  blockhash?: string;
   fee?: number;
+  hex: string;
 }
 
 /** Block with pattern-enhanced transactions (v29.0.0+). */
 export interface BlockInfoWithPatterns extends Omit<BlockInfoNoTxDetails, 'tx'> {
   tx: TxDetailsWithPatterns[];
 }
+
+/** Output spent by a transaction input. */
+export interface SpentTxOut {
+  value: number;
+  scriptPubKey: {
+    asm: string;
+    hex: string;
+    type: string;
+    address?: string;
+  };
+  tokenData?: TokenData;
+}
+
+/** Spent output with bytecode pattern data. */
+export interface SpentTxOutWithPattern extends Omit<SpentTxOut, 'scriptPubKey'> {
+  scriptPubKey: ScriptPubKeyWithPattern;
+}
+
+/** Spent outputs of a block: one array per transaction, one entry per input. */
+export type SpentTxOuts = SpentTxOut[][];
+
+/** Spent outputs of a block with bytecode pattern data. */
+export type SpentTxOutsWithPatterns = SpentTxOutWithPattern[][];

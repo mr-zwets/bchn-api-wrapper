@@ -42,4 +42,9 @@ describe('BchnRestClient getBlockHashByHeight', () => {
     const hex: string = await restClient.getBlockHashByHeight(5, 'hex');
     expect(hex).toBe('aa');
   });
+
+  it('should return the raw bytes for bin', async () => {
+    const bin: Uint8Array = await restClient.getBlockHashByHeight(5, 'bin');
+    expect(Array.from(bin)).toEqual([0x00, 0xff, 0x80, 0xf2]);
+  });
 });

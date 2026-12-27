@@ -22,7 +22,8 @@ interface GetBlockBase {
   method: 'getblock';
   params: [
     blockhash: string,
-    verbosity?: number | boolean
+    verbosity?: number | boolean,
+    patterns?: boolean
   ];
 }
 
@@ -192,7 +193,11 @@ export interface GetBlockVerbosity3PostAbla extends GetBlockBase {
 export interface ByteCodePattern {
   fingerprint: string;
   pattern: string;
-  patternArgsInfo?: string[];
+  patternAsm: string;
+  /** Data pushes of the script. */
+  data: string[];
+  /** Only present if the script could not be parsed. */
+  error?: true;
 }
 
 /** Script with optional bytecode pattern metadata (v29.0.0+). */
@@ -204,8 +209,31 @@ export interface ScriptPubKeyWithPattern {
   byteCodePattern?: ByteCodePattern;
 }
 
+/** Output script with optional bytecode pattern metadata (v29.0.0+). */
+export interface OutputScriptPubKeyWithPattern {
+  asm: string;
+  hex: string;
+  type: ScriptPubKeyWithPattern['type'];
+  /** Not present on outputs without a well-defined address, e.g. OP_RETURN. */
+  reqSigs?: number;
+  /** Not present on outputs without a well-defined address, e.g. OP_RETURN. */
+  addresses?: string[];
+  byteCodePattern?: ByteCodePattern;
+}
+
 /** Transaction input with prevout and pattern info (v29.0.0+). */
-export interface TransactionInputWithPattern extends TransactionInput {
+export interface TransactionInputWithPattern extends Omit<TransactionInput, 'scriptSig'> {
+  scriptSig: {
+    asm: string;
+    hex: string;
+    byteCodePattern?: ByteCodePattern;
+    /** Only present on P2SH inputs. */
+    redeemScript?: {
+      asm: string;
+      hex: string;
+      byteCodePattern: ByteCodePattern & { p2shType: 'p2sh20' | 'p2sh32' };
+    };
+  };
   prevout?: {
     generated: boolean;
     height: number;
@@ -213,20 +241,13 @@ export interface TransactionInputWithPattern extends TransactionInput {
     scriptPubKey: ScriptPubKeyWithPattern;
     tokenData?: TokenData;
   };
-  redeemScript?: {
-    asm: string;
-    hex: string;
-    type: string;
-    byteCodePattern?: ByteCodePattern;
-    p2shType?: string;
-  };
 }
 
 /** Transaction output with pattern-enabled scriptPubKey (v29.0.0+). */
 export interface TransactionOutputWithPattern {
   value: number;
   n: number;
-  scriptPubKey: ScriptPubKeyWithPattern;
+  scriptPubKey: OutputScriptPubKeyWithPattern;
   tokenData?: TokenData;
 }
 
@@ -242,34 +263,37 @@ export interface TransactionWithPattern {
   fee?: number;
 }
 
-/** Verbosity 4 response: includes byteCodePattern (v29.0.0+). */
+/** Response with `patterns: true`: includes byteCodePattern (v29.0.0+). Verbosity 4 alone does not return patterns, despite the node's help text. */
 interface BlockResponseVerbosity4 extends BlockResponseBase {
   tx: TransactionWithPattern[];
 }
 
-/** Verbosity 4: Block with bytecode patterns (v29.0.0+) - works for any block. */
+/** Block with bytecode patterns, needs `patterns: true` (v29.0.0+) - works for any block. */
 export interface GetBlockVerbosity4 extends GetBlockBase {
   params: [
     blockhash: string,
-    verbosity: 4
+    verbosity: 3 | 4,
+    patterns: true
   ];
   response: BlockResponseVerbosity4 & { ablastate?: AblaState };
 }
 
-/** Verbosity 4: Block with bytecode patterns (v29.0.0+) - for blocks before ABLA activation (May 2024). */
+/** Block with bytecode patterns, needs `patterns: true` (v29.0.0+) - for blocks before ABLA activation (May 2024). */
 export interface GetBlockVerbosity4PreAbla extends GetBlockBase {
   params: [
     blockhash: string,
-    verbosity: 4
+    verbosity: 3 | 4,
+    patterns: true
   ];
   response: BlockResponseVerbosity4;
 }
 
-/** Verbosity 4: Block with bytecode patterns (v29.0.0+) - for blocks after ABLA activation (May 2024). */
+/** Block with bytecode patterns, needs `patterns: true` (v29.0.0+) - for blocks after ABLA activation (May 2024). */
 export interface GetBlockVerbosity4PostAbla extends GetBlockBase {
   params: [
     blockhash: string,
-    verbosity: 4
+    verbosity: 3 | 4,
+    patterns: true
   ];
   response: BlockResponseVerbosity4 & { ablastate: AblaState };
 }

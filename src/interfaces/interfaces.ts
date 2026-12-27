@@ -44,10 +44,11 @@ export interface RestClientConfig {
 /** REST endpoint response format options. */
 export type formatOptions = 'bin' | 'hex' | 'json'
 
-/** Conditional return type based on format: JSON returns parsed object, hex/bin return string. */
+/** Conditional return type based on format: json returns a parsed object, hex a string, bin the raw bytes. */
 export type ResponseType<TFormat extends formatOptions, TJson> =
   TFormat extends 'json' ? TJson :
-  TFormat extends 'hex' | 'bin' ? string :
+  TFormat extends 'hex' ? string :
+  TFormat extends 'bin' ? Uint8Array :
   never;
 
 /** Base transaction structure used in both REST and RPC responses. */
@@ -79,11 +80,14 @@ export interface TransactionOutput {
   scriptPubKey: {
     asm: string;
     hex: string;
-    reqSigs: number;
+    /** Not present on outputs without a well-defined address, e.g. OP_RETURN. */
+    reqSigs?: number;
     type: string;
-    addresses: string[];
-    tokenData: TokenData;
-  }
+    /** Not present on outputs without a well-defined address, e.g. OP_RETURN. */
+    addresses?: string[];
+  };
+  /** Only present on outputs holding CashTokens. */
+  tokenData?: TokenData;
 }
 
 /** CashTokens data attached to a UTXO (fungible amount and/or NFT). */

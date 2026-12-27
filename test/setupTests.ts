@@ -27,6 +27,11 @@ const server: SetupServerApi = setupServer(
     return HttpResponse.text('aa')
   }),
 
+  http.get(`${localhostUrl}/rest/blockhashbyheight/5.bin`, () => {
+    // Not valid UTF-8, so decoding as text would lose data
+    return HttpResponse.arrayBuffer(new Uint8Array([0x00, 0xff, 0x80, 0xf2]).buffer)
+  }),
+
   http.post(`${localhostUrl}`, async ({ request }) => {
     const json = await request.json() as jsonResult;
 

@@ -8,6 +8,8 @@ import type {
   HeaderInfo,
   MempoolContent,
   MempoolInfo,
+  SpentTxOuts,
+  SpentTxOutsWithPatterns,
   TxDetails,
   TxDetailsWithPatterns,
   UtxosInfo
@@ -41,8 +43,11 @@ export class BchnRestClient {
 
       if (format === 'json') {
         return await response.json() as ResponseType<TFormat, T>;
+      } else if (format === 'bin') {
+        // Decoding as text would corrupt the bytes
+        return new Uint8Array(await response.arrayBuffer()) as ResponseType<TFormat, T>;
       } else {
-        return await response.text() as ResponseType<TFormat, T>;  // For 'bin' and 'hex', return raw text
+        return await response.text() as ResponseType<TFormat, T>;
       }
     } catch(error) {
       let errorMessage: string | undefined
@@ -78,11 +83,11 @@ export class BchnRestClient {
   /** Returns block data. Use includeTxDetails=true for full transaction objects. */
   async getBlock<TFormat extends formatOptions = 'json'>(
     blockhash: string, includeTxDetails: true, format?:TFormat
-  ): Promise<TFormat extends 'json' ? BlockInfoTxDetails : string>;
+  ): Promise<ResponseType<TFormat, BlockInfoTxDetails>>;
 
   async getBlock<TFormat extends formatOptions = 'json'>(
     blockhash: string, includeTxDetails: false, format?:TFormat
-  ): Promise<TFormat extends 'json' ? BlockInfoNoTxDetails : string>;
+  ): Promise<ResponseType<TFormat, BlockInfoNoTxDetails>>;
 
   // getBlock Implementation
   async getBlock<TFormat extends formatOptions = 'json'>(
@@ -133,6 +138,18 @@ export class BchnRestClient {
   /** Returns block with bytecode pattern data (v29.0.0+). */
   async getBlockWithPatterns(blockhash: string) {
     return this.fetchFromNode<BlockInfoWithPatterns, 'json'>(`block/withpatterns/${blockhash}.json`, 'json');
+  }
+
+  /** Returns the outputs spent by each transaction in a block, in block order (empty for the coinbase). */
+  async getSpentTxOuts<TFormat extends formatOptions = 'json'>(
+    blockhash: string, format:TFormat = 'json' as TFormat
+  ) {
+    return this.fetchFromNode<SpentTxOuts, TFormat>(`spenttxouts/${blockhash}.${format}`, format);
+  }
+
+  /** Returns the outputs spent by each transaction in a block with bytecode pattern data. */
+  async getSpentTxOutsWithPatterns(blockhash: string) {
+    return this.fetchFromNode<SpentTxOutsWithPatterns, 'json'>(`spenttxouts/withpatterns/${blockhash}.json`, 'json');
   }
 
   /** Returns transaction with bytecode pattern data (v29.0.0+). */
